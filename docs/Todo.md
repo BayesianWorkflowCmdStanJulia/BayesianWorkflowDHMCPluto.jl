@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 2 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 3 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -12,7 +12,7 @@ Open points:
 |:--|:--|
 | 00-A first pass through the workflow | [x] `stan_linreg`, in `00-Getting started`, compared with Stan (largest \|z\| 0.025) |
 | 01-Bayesian theory and Bayesian practice | [x] 2 models, compared with Stan (largest \|z\| 0.10: sigma of the flat-prior model, whose posterior has infinite variance); least-squares line 49.4 + 1.5x as the book; b 0.03 (sd 0.20), book 0.02 (0.20) |
-| 02-Statistical modeling and workflow | [ ] not yet translated |
+| 02-Statistical modeling and workflow | [x] 4 models (5 fits), compared with Stan (largest \|z\| 0.07); simulated data only (the chapter has no code or numbers); scenario 4 sigma 0.69 ≈ √0.5, as described |
 | 03-Computational tools | [ ] not yet translated |
 | 04-Introduction to workflow | [ ] not yet translated |
 | 05.01-Initial models and assumptions | [ ] not yet translated |
@@ -131,3 +131,8 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * Exercise 1.3(b): the posterior mean of b goes from 0.001 (sigma_b = 0.05) to 1.52 (sigma_b = 10), back towards the least-squares 1.5.
 * The least-squares fit uses `dhmc_quap` (Optim) instead of CmdStan's `Optimize()`.
 * The flat-prior model's sigma has |z| 0.10: with flat priors and N = 5 the posteriors of b and sigma have infinite variance (sample sds 12.6 with DynamicHMC, 8.7 with Stan), so z is Monte Carlo noise.
+
+### Chapter 2: Statistical modeling and workflow
+
+* The chapter has no code, data or numbers; the data are simulated as in the CmdStan notebook, and the results agree with what that notebook describes: in scenarios 1 and 2 all 90% intervals cover the true values; in scenario 3 the linear model misfits (elpd_loo -145.8 against -69.3 for the quadratic model); in scenario 4 the 90% interval of sigma is (0.650, 0.731), median 0.688 ≈ √0.5. Dishes: theta 0.76 (sd 0.51).
+* The generated quantities (`log_lik`, `y_rep`) are computed in Julia with `pointwise_loglik` and a seeded rng. The buggy model keeps sigma (not sigma²) in its generated quantities, as the CmdStan notebook's `replace`d Stan program does.

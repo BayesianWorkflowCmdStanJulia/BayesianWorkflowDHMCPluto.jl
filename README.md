@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflowDHMCPluto.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflowDHMCPluto.jl/actions/workflows/CI.yml)
 
-> **Status:** new. The chapter notebooks are not there yet: so far the project has one getting-started notebook. [docs/Todo.md](docs/Todo.md) lists the translation status of each notebook.
+> **Status:** in progress: 3 of the 110 CmdStan notebooks are translated (chapters 1, 2). [docs/Todo.md](docs/Todo.md) lists the translation status of each notebook and how the results compare with the book.
 
 ## Purpose
 
@@ -53,7 +53,7 @@ The notebooks start with `Pkg.activate(expanduser("~/.julia/dev/BayesianWorkflow
 
 * `notebooks/BW/00-Getting started.jl`: the linear regression of `00-A first pass through the workflow` (simulated data, prior and posterior predictive checks, convergence diagnostics, PSIS-LOO), translated to DynamicHMC.jl and compared with Stan. It shows the pattern the chapter notebooks will follow.
 
-The chapter notebooks will follow the 110 BayesianWorkflowCmdStanPluto notebooks; see [docs/Todo.md](docs/Todo.md).
+Translated so far: chapters 1, 2, with the same file names as the BayesianWorkflowCmdStanPluto notebooks. The others will follow; see [docs/Todo.md](docs/Todo.md).
 
 ## Testing
 
