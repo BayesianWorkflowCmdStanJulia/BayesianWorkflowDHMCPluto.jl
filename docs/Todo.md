@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 22 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 28 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -29,12 +29,12 @@ Open points:
 | 07.02-Causal inference as generalization | [x] 5 models (8 fits), compared with Stan (largest \|z\| 0.06); SATE/PATE linear -1.09/-0.71 (book -0.96/-0.60), quadratic -1.18/-0.77 (book -1.01/-0.61), logit -0.43/-0.30 (book -0.42/-0.29) (the simulated data differ) |
 | 07.03-From inference to decision | [x] 1 model, compared with Stan (largest \|z\| 0.02); ORBITA with the Cochrane prior Pr(negative, small, large) 0.06/0.80/0.13, book 0.07/0.80/0.13 |
 | 07.05-Exercises | [x] 2 models, compared with Stan (largest \|z\| 0.08); no numbers in the book; average predictive comparison of the incentive 0.058, Stan 0.058 |
-| 08.01-Displaying high-dimensional inference | [ ] not yet translated |
-| 08.02-Posterior predictive checking | [ ] not yet translated |
-| 08.03-Cross validation checking | [ ] not yet translated |
-| 08.04-Influence of individual data points | [ ] not yet translated |
-| 08.05-Influence of likelihood and prior information | [ ] not yet translated |
-| 08.06-Exercises | [ ] not yet translated |
+| 08.01-Displaying high-dimensional inference | [x] no models, ported (forecast simulations only); Alaska 0.20 → 0.42, Pennsylvania 0.87 → 0.61, Mississippi 0.90/0.31, as the book |
+| 08.02-Posterior predictive checking | [x] 4 models (5 fits), compared with Stan (largest \|z\| 0.09); Kilpisjärvi 50%/90% coverage 0.47/0.90 (the book gives only the POT p-value 0.43, not implemented); Figure 8.5 on simulated data |
+| 08.03-Cross validation checking | [x] 1 model (2 fits), compared with Stan (largest \|z\| 0.23: mu of the binomial model, Monte Carlo error with bulk ESS about 100 in both samplers; beta-binomial 0.07); simulated data, LOO-PIT removes the S-shape of the posterior PIT as in Figure 8.9 |
+| 08.04-Influence of individual data points | [x] 2 models (3 fits), compared with Stan (largest \|z\| 0.04); elpd difference 16.29 ± 4.44, book 16.4 ± 4.4 |
+| 08.05-Influence of likelihood and prior information | [x] 2 models (3 fits), compared with Stan (largest \|z\| 0.06); sleep study slope 11.35 (weak prior) against 2.31 (narrow prior), the prior-data conflict of Figure 8.11 |
+| 08.06-Exercises | [x] 7 models (8 fits), compared with Stan (largest \|z\| 0.05); a prior worth 56 NBA games (33, 88); three fits use 4000 draws per chain |
 | 09.03-Visualizing models in relation to each other | [ ] not yet translated |
 | 09.04-Model selection using predictive performance | [ ] not yet translated |
 | 09.06-Stacking and predictive model averaging | [ ] not yet translated |
@@ -183,3 +183,11 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 10.05: `Optimize()` is replaced by `dhmc_quap`, which agrees with Stan's optimizer (49.4, 1.50, 3.37). The flat-prior model is also sampled, for the comparison with Stan only; its sigma has |z| 0.10 because its posterior has infinite variance.
 * Deviation (10.05): the line in the book's Figures 10.5b and 1.1b lies at about 46%, which matches `mu_a = 45.8` of `sexratio.R`; the notebook uses 48.8, the value in the text.
 * 10.01 and 10.06 have no Stan models; they are ported unchanged.
+
+### Chapter 8: Visualizing and checking fitted models
+
+* Book: 08.01 conditional forecasts as the book (no sampler involved); 08.04 elpd difference 16.29 ± 4.44, book 16.4 ± 4.4. The book's other numbers are POT p-values (not implemented) or come from data that are simulated here (Figures 8.5 and 8.9).
+* 08.03: the binomial model does not reach |z| < 0.1: its mu is weakly identified apart from the mean of the person effects, with bulk ESS about 70-130 with DynamicHMC (R-hat up to 1.09) and 160-180 with Stan, so mu (and the person effects, which shift the other way) differ by Monte Carlo error; over three seeds the means overlap (DynamicHMC 0.44-0.49, Stan 0.46-0.48). The notebook shows the ESS and R-hat. The beta-binomial model uses `BetaBinomial(...; check_args = false)` (ForwardDiff warmup otherwise threw an argument error).
+* 08.06: three fits (gamma, normal_mu and y1 = 1000) use 4000 draws per chain in both samplers (1000 in the CmdStan notebook); with 1000 draws Monte Carlo error gave |z| 0.10-0.13.
+* The replications (`y_rep`, `T_rep`, the 8 schools) are drawn in Julia with seeded random numbers, so they are not Stan's draws.
+* Candidate helpers for the support package: `post_summary`, and `pit_ecdf!` and `randomized_pit` (from the CmdStan notebooks).
