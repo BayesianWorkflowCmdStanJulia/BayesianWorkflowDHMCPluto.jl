@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 9 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 14 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -20,11 +20,11 @@ Open points:
 | 05.09-Prior predictive checking | [x] no models, ported (prior simulation only) |
 | 05.10-Tail behavior | [x] 3 models (6 fits), compared with Stan (largest \|z\| 0.05); Cauchy prior theta 1.26 and 9.78, book 1.3 and 9.8; bias model (ybar = 10) theta 0.24, bias 9.51, book 0.2 and 9.6 |
 | 05.11-Exercises | [x] 4 models (7 fits), compared with Stan (largest \|z\| 0.07); beta blockers odds ratio 0.555 (0.34, 0.89); rounding model sigma 0.056, against 0.070 treated as exact (true 0.04) |
-| 06.01-Simulation to express inference | [ ] not yet translated |
-| 06.02-Point estimates and uncertainties | [ ] not yet translated |
-| 06.03-Measurement error experiment | [ ] not yet translated |
-| 06.04-Simulating a process and inference | [ ] not yet translated |
-| 06.05-Exercises | [ ] not yet translated |
+| 06.01-Simulation to express inference | [x] 3 models, compared with Stan (largest \|z\| 0.09); 80% intervals a (45.9, 51.6), b (1.73, 2.74), a/b (16.8, 29.6), book (47.6, 52.3), (1.5, 2.3), (20.6, 34.8) (the simulated data differ) |
+| 06.02-Point estimates and uncertainties | [x] 4 models, compared with Stan (largest \|z\| 0.05); bioassay slope central 90% (2.84, 11.08), shortest (2.24, 10.17); the shortest interval of tau reaches 0 (the book gives no numbers) |
+| 06.03-Measurement error experiment | [x] no Stan models (least squares), ported; the slope is attenuated from 0.3 to about 0.1, as in Figure 6.3 |
+| 06.04-Simulating a process and inference | [x] 4 fits of one model (4 scenarios), compared with Stan (largest \|z\| 0.05); regression estimates 10.9 ± 0.6, 11.3 ± 0.8, 11.0 ± 0.8, 9.7 ± 1.1, book 9.7 ± 0.6, 9.7 ± 0.8, 10.5 ± 0.8, 7.3 ± 0.9 (the simulated data differ) |
+| 06.05-Exercises | [x] 4 models, compared with Stan (largest \|z\| 0.07); exercise 6.4 coverage of 50% intervals 0.46, 0.56, 0.48; Latin square elpd_loo -128.6, log scale -128.4 |
 | 07.01-Poststratification | [ ] not yet translated |
 | 07.02-Causal inference as generalization | [ ] not yet translated |
 | 07.03-From inference to decision | [ ] not yet translated |
@@ -151,3 +151,12 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 05.10: the 20 bias-model fits of Figure 5.13 are not compared one by one; the program is compared at ybar = 2 and 10.
 * 05.11: the rounding model computes log Pr(y ± 0.05) through the upper tail for values above mu; with two `logcdf` calls a starting point far from the data gave -Inf.
 * Candidate helpers for the support package, now defined in the notebooks: `post_summary(post, pars)` (mean, sd and 5/50/95% quantiles, as CmdStan's `fit_summary`), a positive-ordered transformation and the LKJ density of a Cholesky factor.
+
+### Chapter 6: Using simulation
+
+* Book: in 6.1 and 6.4 the data are simulated with Julia's random numbers, so the numbers differ from the book's while Stan and DynamicHMC agree on the same data (6.1: 80% interval of b (1.73, 2.74), book (1.5, 2.3); 6.4: nonlinear unbalanced 9.7 ± 1.1, book 7.3 ± 0.9, as found with CmdStan; over 1000 replications the estimate averages about 8). 6.2 and the exercises have no numbers in the book; the checks are qualitative (the shortest interval of the bioassay slope lies below the central one, that of tau reaches 0).
+* 06.01: the generated quantities (y_tilde; theta, y_rep, y_new, y_prior of the 8 schools) are computed in Julia from one fit, so the Stan program with predictions has no separate DynamicHMC model: the cell under it computes its generated quantities from the fit of the linear model. The CmdStan notebook's refits with seeds 2 and 3 become seeds of the y_tilde simulation.
+* 06.02: Stan's `optimize` is replaced by `dhmc_quap` (the mode without Jacobian, the maximum likelihood estimate); the comparison section shows Stan's `optimize` next to it.
+* 06.05: the mixed observation model needs an explicit starting point (at DynamicHMC's random start the probability of a rounding interval underflows to 0). It and the log-scale Latin square model are compared with 4 × 5000 draws on both sides; with the notebook's short runs Monte Carlo error gave |z| up to 0.17. The 101 fits of exercise 6.4 are kept.
+* The deviations of the CmdStan notebooks for this chapter (06.04: sd 5 against the text's 10, the missing minus sign) apply unchanged.
+* Candidate helper for the support package: `summary_90(post, pars)` (06.02), the same as `post_summary` of chapter 5.
