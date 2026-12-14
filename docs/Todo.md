@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 19 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 22 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -40,9 +40,9 @@ Open points:
 | 09.06-Stacking and predictive model averaging | [ ] not yet translated |
 | 09.07-Model expansion | [ ] not yet translated |
 | 09.08-Exercises | [ ] not yet translated |
-| 10.01-Degenerate analyses | [ ] not yet translated |
-| 10.05-Simulated-data experimentation | [ ] not yet translated |
-| 10.06-Exercises | [ ] not yet translated |
+| 10.01-Degenerate analyses | [x] no Stan models, ported (the simulations are not in the book) |
+| 10.05-Simulated-data experimentation | [x] 2 models, compared with Stan (largest \|z\| 0.10: sigma of the flat-prior model, infinite variance); hot hand 46/54, 57/43, 49/51 % as the book; least squares y = 49.4 + 1.5x; b 0.03 (sd 0.20), book 0.02 (0.20) |
+| 10.06-Exercises | [x] no Stan models, ported (no answers in the book) |
 | 11.01-The typical set | [ ] not yet translated |
 | 11.04-How many chains and iterations | [ ] not yet translated |
 | 11.06-How many digits to report | [ ] not yet translated |
@@ -176,3 +176,10 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * Book: 07.03 ORBITA with the Cochrane prior Pr(negative, small, large) 0.064/0.802/0.135, book 0.07/0.80/0.13. In 07.02 SATE and PATE differ from the book because the simulated data differ (Stan gives the same on these data, as found with CmdStan): linear -1.09 ± 0.11 and -0.71 ± 0.11 (book -0.96 ± 0.10, -0.60 ± 0.11), quadratic -1.18 and -0.77 (book -1.01, -0.61), logit -0.43 and -0.30 (book -0.42, -0.29); logit b3 -12.9 ± 3.5 (book -20.4 ± 7.1). The MRP example (07.01) is simulated because the vouchers data are missing.
 * 07.02: the quadratic model reuses the linear model's log density with another `Ey` and `K`, so the cell under its Stan program defines only those. The four logistic GLM fits use 4000 draws per chain (Stan 1000) to keep Monte Carlo noise out of the comparison; with 1000 draws design 1 gave |z| 0.10.
 * 07.05: the incentives logit model (about 160 parameters) takes about 200 s with ForwardDiff. A `binomial_logit_lpmf` without value-dependent branches would allow ReverseDiff with a compiled tape.
+
+### Chapter 10: Statistical inference and scientific inference
+
+* Book (10.05): hot hand rates after three hits and three misses 46.0/53.9, 56.9/43.0, 49.2/50.9 and 50.1/50.0 %, book 46/54, 57/43, 49/51 and essentially equal; least squares y = 49.4 + 1.5x, as the book; with the informative prior b 0.03 (sd 0.20), book 0.02 (0.20).
+* 10.05: `Optimize()` is replaced by `dhmc_quap`, which agrees with Stan's optimizer (49.4, 1.50, 3.37). The flat-prior model is also sampled, for the comparison with Stan only; its sigma has |z| 0.10 because its posterior has infinite variance.
+* Deviation (10.05): the line in the book's Figures 10.5b and 1.1b lies at about 46%, which matches `mu_a = 45.8` of `sexratio.R`; the notebook uses 48.8, the value in the text.
+* 10.01 and 10.06 have no Stan models; they are ported unchanged.
