@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 4 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 9 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -15,11 +15,11 @@ Open points:
 | 02-Statistical modeling and workflow | [x] 4 models (5 fits), compared with Stan (largest \|z\| 0.07); simulated data only (the chapter has no code or numbers); scenario 4 sigma 0.69 ≈ √0.5, as described |
 | 03-Computational tools | [x] 4 models, compared with Stan (largest \|z\| 0.04); bioassay a 0.61 (0.79), b 6.38 (2.52), book 0.64 (0.76), 6.50 (2.52); LD50 -0.086 (-0.290, 0.140), book -0.0826 (-0.277, 0.146) |
 | 04-Introduction to workflow | [ ] not yet translated |
-| 05.01-Initial models and assumptions | [ ] not yet translated |
-| 05.06-Prior distribution | [ ] not yet translated |
-| 05.09-Prior predictive checking | [ ] not yet translated |
-| 05.10-Tail behavior | [ ] not yet translated |
-| 05.11-Exercises | [ ] not yet translated |
+| 05.01-Initial models and assumptions | [x] 6 models (7 fits), compared with Stan (largest \|z\| 0.05); 8 schools mu 95% (-1.4, 18.5), book about (0, 16), from the uniform prior on tau, as with CmdStan |
+| 05.06-Prior distribution | [x] 4 models (7 fits), compared with Stan (largest \|z\| 0.05); y = 3: theta 0.031 (sd 0.017), 90% (0.009, 0.064), book 0.03 (0.017), (0.008, 0.061); y = 0: phi 90% (-207, -10), book (-193, -72) |
+| 05.09-Prior predictive checking | [x] no models, ported (prior simulation only) |
+| 05.10-Tail behavior | [x] 3 models (6 fits), compared with Stan (largest \|z\| 0.05); Cauchy prior theta 1.26 and 9.78, book 1.3 and 9.8; bias model (ybar = 10) theta 0.24, bias 9.51, book 0.2 and 9.6 |
+| 05.11-Exercises | [x] 4 models (7 fits), compared with Stan (largest \|z\| 0.07); beta blockers odds ratio 0.555 (0.34, 0.89); rounding model sigma 0.056, against 0.070 treated as exact (true 0.04) |
 | 06.01-Simulation to express inference | [ ] not yet translated |
 | 06.02-Point estimates and uncertainties | [ ] not yet translated |
 | 06.03-Measurement error experiment | [ ] not yet translated |
@@ -142,3 +142,12 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * Book (Section 3.5, pp. 31-33): bioassay a 0.61 (sd 0.79), b 6.38 (2.52), book 0.64 (0.76) and 6.50 (2.52); Stan with the same seed gives a 0.59 and b 6.36, so the gap is the book's own Monte Carlo run. LD50 (log scale) -0.086 (90% -0.290, 0.140), book -0.0826 (-0.277, 0.146); Pr(category 4) 0.999, as the book concludes. Centered model a 0.59 (0.76), b 6.35 (2.50), book (brms) 0.61 (0.79) and 6.37 (2.58).
 * Exercise 3.4: coverage 0.89 for a and 0.95 for b (same simulated data as the CmdStan notebook, DynamicHMC fits). Honesty game: p 0.706 (sd 0.073).
 * Stan's pedantic warnings (`stanc_warnings`) need CmdStan, so they are shown in the comparison section (`BWP_STAN=true`). `sampler_diagnostics` and `fit_summary` become `tree_summary`, `draws_summary` and `dhmc_summary`; there is no `lp__`.
+
+### Chapter 5: Building and checking models
+
+* Book: 05.06 y = 3 with a flat prior on logit(theta): theta 0.031 (sd 0.017), 90% (0.009, 0.064), book 0.03 (0.017), (0.008, 0.061). 05.10 Cauchy prior: theta 1.26 (sd 0.95) and 9.78 (1.02) for ybar = 2 and 10, book 1.3 (0.9) and 9.8 (1.0); bias model 0.92 and 0.15 (ybar = 2), 0.24 and 9.51 (ybar = 10), book 0.9, 0.2 and 0.2, 9.6. The book gives no numbers for the Kilpisjärvi model (slope 1.95 °C per century, 90% (0.68, 3.17)) or the exercises.
+* Deviations shared with the CmdStan notebooks (the model or data, not the sampler): the 8 schools mu interval (-1.4, 18.5), book about (0, 16); y = 0 phi interval (-207, -10), median -76, book (-193, -72); the Cochrane mixture (p 0.33), book 0.42, from the selection of one outcome per study.
+* 05.06: with y = 0 and a flat prior on logit(theta) the posterior is improper; DynamicHMC stops in warmup ("Position vector has non-finite elements"), and the notebook shows the error. `positive_ordered[2]` is written as s1 > 0 plus a positive increment (Jacobian 1); `corr_matrix` with `lkj_corr` becomes `CorrCholeskyFactor(K)` with the LKJ density of the Cholesky factor.
+* 05.10: the 20 bias-model fits of Figure 5.13 are not compared one by one; the program is compared at ybar = 2 and 10.
+* 05.11: the rounding model computes log Pr(y ± 0.05) through the upper tail for values above mu; with two `logcdf` calls a starting point far from the data gave -Inf.
+* Candidate helpers for the support package, now defined in the notebooks: `post_summary(post, pars)` (mean, sd and 5/50/95% quantiles, as CmdStan's `fit_summary`), a positive-ordered transformation and the LKJ density of a Cholesky factor.
