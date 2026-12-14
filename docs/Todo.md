@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 14 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 15 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -14,7 +14,7 @@ Open points:
 | 01-Bayesian theory and Bayesian practice | [x] 2 models, compared with Stan (largest \|z\| 0.10: sigma of the flat-prior model, whose posterior has infinite variance); least-squares line 49.4 + 1.5x as the book; b 0.03 (sd 0.20), book 0.02 (0.20) |
 | 02-Statistical modeling and workflow | [x] 4 models (5 fits), compared with Stan (largest \|z\| 0.07); simulated data only (the chapter has no code or numbers); scenario 4 sigma 0.69 ≈ √0.5, as described |
 | 03-Computational tools | [x] 4 models, compared with Stan (largest \|z\| 0.04); bioassay a 0.61 (0.79), b 6.38 (2.52), book 0.64 (0.76), 6.50 (2.52); LD50 -0.086 (-0.290, 0.140), book -0.0826 (-0.277, 0.146) |
-| 04-Introduction to workflow | [ ] not yet translated |
+| 04-Introduction to workflow | [x] 8 models (14 fits compared), compared with Stan (largest \|z\| 0.56 on simulated exams, where the IRT posterior has a second mode that one Stan chain finds; 0.19 on the real data, below 0.11 for the other models); multilevel means 0.84/1.67/1.09/0.26, book 0.84/1.66/1.09/0.25; IRT medians -0.82/0.85/1.61, sigma_gamma 0.24, book -0.82/0.82/1.56, about 0.3 |
 | 05.01-Initial models and assumptions | [x] 6 models (7 fits), compared with Stan (largest \|z\| 0.05); 8 schools mu 95% (-1.4, 18.5), book about (0, 16), from the uniform prior on tau, as with CmdStan |
 | 05.06-Prior distribution | [x] 4 models (7 fits), compared with Stan (largest \|z\| 0.05); y = 3: theta 0.031 (sd 0.017), 90% (0.009, 0.064), book 0.03 (0.017), (0.008, 0.061); y = 0: phi 90% (-207, -10), book (-193, -72) |
 | 05.09-Prior predictive checking | [x] no models, ported (prior simulation only) |
@@ -160,3 +160,13 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 06.05: the mixed observation model needs an explicit starting point (at DynamicHMC's random start the probability of a rounding interval underflows to 0). It and the log-scale Latin square model are compared with 4 × 5000 draws on both sides; with the notebook's short runs Monte Carlo error gave |z| up to 0.17. The 101 fits of exercise 6.4 are kept.
 * The deviations of the CmdStan notebooks for this chapter (06.04: sd 5 against the text's 10, the missing minus sign) apply unchanged.
 * Candidate helper for the support package: `summary_90(post, pars)` (06.02), the same as `post_summary` of chapter 5.
+
+### Chapter 4: Introduction to workflow
+
+* Book: item A with a flat prior a = -11.41, b = 0.82 (book invlogit(-11.3 + 0.8x)), with a weak prior 1.77 and 1.87 (book 1.7 + 1.8x). Multilevel means mu_a 0.84, sigma_a 1.67, mu_b 1.09, sigma_b 0.26 (book 0.84, 1.66, 1.09, 0.25), derived probabilities 0.77/0.49/0.94/0.58/0.90 (book 0.77/0.48/0.94/0.57/0.90). IRT with discrimination, medians mu_beta -0.82, sigma_alpha 0.85, sigma_beta 1.61, sigma_gamma 0.24 (book -0.82, 0.82, 1.56, about 0.3), with 4 divergent transitions as with CmdStan.
+* The simulated exams and the broken model differ from the book because the simulated data differ (as with CmdStan): 32 students mu_beta -1.54, sigma_alpha 1.75, sigma_beta 2.76 (book -0.55, 0.81, 1.60); over 20 simulations the 90% intervals cover 1.00, 0.90, 0.95 and 0.90.
+* Deviation: on the simulated exams with 100 students and with sigma_gamma = 1 the IRT posterior has a second mode (one item's discrimination negative, its difficulty flipped). With `init = 0.1`, one of the four Stan chains lands in it; the DynamicHMC chains start at 0 and stay in the main mode, hence |z| up to 0.56. A DynamicHMC run with random starting values per chain finds both modes too. The notebook shows the means per chain. The CmdStan notebook does not mention this mode.
+* `init = 0.1` becomes one common start at 0 (`dhmc_sample` takes one `init`); `offset`/`multiplier` become explicit standard-normal raw parameters, with the constrained values added to the draws under Stan's names. The hierarchical likelihoods are vectorized and use ReverseDiff (the multilevel fit takes about 5 s instead of 93 s).
+* The flat-prior fits of items G and T (all students correct) fail in DynamicHMC too ("Position vector has non-finite elements"); the notebook shows the error.
+* Candidate helpers for the support package: `guessing_lpmf(y, eta)`, `add_affine!(post, name, raw, n; offset, multiplier)` and `divergences(r)`.
+* Fixed here, still in the CmdStan notebook: the `variable` column of the `sim_truth` interval table (`string.(keys(nt))` gives a tuple).
