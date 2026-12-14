@@ -14,6 +14,8 @@ Support functions, the DynamicHMC helpers (`dhmc_sample`, `posterior_df`, `dhmc_
 
 The project follows [RegressionAndOtherStoriesDHMCPluto](https://github.com/RegressionAndOtherStoriesJulia/RegressionAndOtherStoriesDHMCPluto.jl) and [StatisticalRethinkingDHMCPluto](https://github.com/StatisticalRethinkingJulia/StatisticalRethinkingDHMCPluto.jl), which do the same for two other books.
 
+The overview of all Bayesian Workflow projects is in [BayesianWorkflow.jl](https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflow.jl).
+
 ## Usage
 
 The notebooks need:
