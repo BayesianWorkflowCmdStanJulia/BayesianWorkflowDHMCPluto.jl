@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 3 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 4 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -13,7 +13,7 @@ Open points:
 | 00-A first pass through the workflow | [x] `stan_linreg`, in `00-Getting started`, compared with Stan (largest \|z\| 0.025) |
 | 01-Bayesian theory and Bayesian practice | [x] 2 models, compared with Stan (largest \|z\| 0.10: sigma of the flat-prior model, whose posterior has infinite variance); least-squares line 49.4 + 1.5x as the book; b 0.03 (sd 0.20), book 0.02 (0.20) |
 | 02-Statistical modeling and workflow | [x] 4 models (5 fits), compared with Stan (largest \|z\| 0.07); simulated data only (the chapter has no code or numbers); scenario 4 sigma 0.69 ≈ √0.5, as described |
-| 03-Computational tools | [ ] not yet translated |
+| 03-Computational tools | [x] 4 models, compared with Stan (largest \|z\| 0.04); bioassay a 0.61 (0.79), b 6.38 (2.52), book 0.64 (0.76), 6.50 (2.52); LD50 -0.086 (-0.290, 0.140), book -0.0826 (-0.277, 0.146) |
 | 04-Introduction to workflow | [ ] not yet translated |
 | 05.01-Initial models and assumptions | [ ] not yet translated |
 | 05.06-Prior distribution | [ ] not yet translated |
@@ -136,3 +136,9 @@ Comparison with the book and deviations of the translated notebooks. The compari
 
 * The chapter has no code, data or numbers; the data are simulated as in the CmdStan notebook, and the results agree with what that notebook describes: in scenarios 1 and 2 all 90% intervals cover the true values; in scenario 3 the linear model misfits (elpd_loo -145.8 against -69.3 for the quadratic model); in scenario 4 the 90% interval of sigma is (0.650, 0.731), median 0.688 ≈ √0.5. Dishes: theta 0.76 (sd 0.51).
 * The generated quantities (`log_lik`, `y_rep`) are computed in Julia with `pointwise_loglik` and a seeded rng. The buggy model keeps sigma (not sigma²) in its generated quantities, as the CmdStan notebook's `replace`d Stan program does.
+
+### Chapter 3: Computational tools
+
+* Book (Section 3.5, pp. 31-33): bioassay a 0.61 (sd 0.79), b 6.38 (2.52), book 0.64 (0.76) and 6.50 (2.52); Stan with the same seed gives a 0.59 and b 6.36, so the gap is the book's own Monte Carlo run. LD50 (log scale) -0.086 (90% -0.290, 0.140), book -0.0826 (-0.277, 0.146); Pr(category 4) 0.999, as the book concludes. Centered model a 0.59 (0.76), b 6.35 (2.50), book (brms) 0.61 (0.79) and 6.37 (2.58).
+* Exercise 3.4: coverage 0.89 for a and 0.95 for b (same simulated data as the CmdStan notebook, DynamicHMC fits). Honesty game: p 0.706 (sd 0.073).
+* Stan's pedantic warnings (`stanc_warnings`) need CmdStan, so they are shown in the comparison section (`BWP_STAN=true`). `sampler_diagnostics` and `fit_summary` become `tree_summary`, `draws_summary` and `dhmc_summary`; there is no `lp__`.
