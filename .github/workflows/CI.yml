@@ -1,0 +1,72 @@
+name: CI
+
+# Runs every notebook top to bottom (test/runtests.jl), including the
+# comparisons with Stan (BWP_STAN=true).
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/pull/') }}
+
+env:
+  PROJECT: BayesianWorkflowDHMCPluto
+  SUPPORT: BayesianWorkflowDHMCPlutoSupport
+  CMDSTAN_VERSION: "2.40.0"
+  CMDSTAN: /home/runner/cmdstan-2.40.0/
+
+jobs:
+  notebooks:
+    name: Notebooks - Julia ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        version:
+          - '1'
+    steps:
+      # The notebooks activate ~/.julia/dev/<project>, and Project.toml finds the
+      # support package next to it through [sources]: check out both and link them there.
+      - uses: actions/checkout@v4
+        with:
+          path: ${{ env.PROJECT }}
+      - uses: actions/checkout@v4
+        with:
+          repository: BayesianWorkflowCmdStanJulia/${{ env.SUPPORT }}.jl
+          path: ${{ env.SUPPORT }}
+      - name: Link the project and the support package into ~/.julia/dev
+        run: |
+          mkdir -p ~/.julia/dev
+          ln -s "$GITHUB_WORKSPACE/$PROJECT" ~/.julia/dev/$PROJECT
+          ln -s "$GITHUB_WORKSPACE/$SUPPORT" ~/.julia/dev/$SUPPORT
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: ${{ matrix.version }}
+      - uses: julia-actions/cache@v2
+      - name: Cache CmdStan
+        id: cmdstan-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CMDSTAN }}
+          key: cmdstan-${{ env.CMDSTAN_VERSION }}-${{ runner.os }}
+      - name: Install CmdStan
+        if: steps.cmdstan-cache.outputs.cache-hit != 'true'
+        run: |
+          cd ~
+          wget -q https://github.com/stan-dev/cmdstan/releases/download/v$CMDSTAN_VERSION/cmdstan-$CMDSTAN_VERSION.tar.gz
+          tar -xzpf cmdstan-$CMDSTAN_VERSION.tar.gz
+          make -j4 -C $CMDSTAN build
+      - name: Install the project's packages
+        run: julia --project=$HOME/.julia/dev/$PROJECT -e 'using Pkg; Pkg.instantiate()'
+      - name: Run the notebooks
+        working-directory: ${{ env.PROJECT }}
+        env:
+          BWP_STAN: "true"
+          BWP_NTASKS: "2"
+        run: julia --project=$HOME/.julia/dev/$PROJECT test/runtests.jl

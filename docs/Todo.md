@@ -1,0 +1,122 @@
+# Todo: translation status
+
+The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
+
+So far only `notebooks/BW/00-Getting started.jl` exists: the linear regression (`stan_linreg`) of `00-A first pass through the workflow`, largest |z| 0.025.
+
+Open points:
+
+* `sbc_run` (SBC with CmdStan.jl, BayesianWorkflowCmdStanPlutoSupport) is not in BayesianWorkflowDHMCPlutoSupport. The SBC notebooks (chapter 14 and others using `sbc_run`) need a DynamicHMC equivalent, e.g. a `dhmc_sbc_run(model, t, generate, S; vars, M)` built on `dhmc_sample` and `sbc_rank`, once they are translated.
+
+| CmdStan notebook | Status |
+|:--|:--|
+| 00-A first pass through the workflow | [x] `stan_linreg`, in `00-Getting started`, compared with Stan (largest \|z\| 0.025) |
+| 01-Bayesian theory and Bayesian practice | [ ] not yet translated |
+| 02-Statistical modeling and workflow | [ ] not yet translated |
+| 03-Computational tools | [ ] not yet translated |
+| 04-Introduction to workflow | [ ] not yet translated |
+| 05.01-Initial models and assumptions | [ ] not yet translated |
+| 05.06-Prior distribution | [ ] not yet translated |
+| 05.09-Prior predictive checking | [ ] not yet translated |
+| 05.10-Tail behavior | [ ] not yet translated |
+| 05.11-Exercises | [ ] not yet translated |
+| 06.01-Simulation to express inference | [ ] not yet translated |
+| 06.02-Point estimates and uncertainties | [ ] not yet translated |
+| 06.03-Measurement error experiment | [ ] not yet translated |
+| 06.04-Simulating a process and inference | [ ] not yet translated |
+| 06.05-Exercises | [ ] not yet translated |
+| 07.01-Poststratification | [ ] not yet translated |
+| 07.02-Causal inference as generalization | [ ] not yet translated |
+| 07.03-From inference to decision | [ ] not yet translated |
+| 07.05-Exercises | [ ] not yet translated |
+| 08.01-Displaying high-dimensional inference | [ ] not yet translated |
+| 08.02-Posterior predictive checking | [ ] not yet translated |
+| 08.03-Cross validation checking | [ ] not yet translated |
+| 08.04-Influence of individual data points | [ ] not yet translated |
+| 08.05-Influence of likelihood and prior information | [ ] not yet translated |
+| 08.06-Exercises | [ ] not yet translated |
+| 09.03-Visualizing models in relation to each other | [ ] not yet translated |
+| 09.04-Model selection using predictive performance | [ ] not yet translated |
+| 09.06-Stacking and predictive model averaging | [ ] not yet translated |
+| 09.07-Model expansion | [ ] not yet translated |
+| 09.08-Exercises | [ ] not yet translated |
+| 10.01-Degenerate analyses | [ ] not yet translated |
+| 10.05-Simulated-data experimentation | [ ] not yet translated |
+| 10.06-Exercises | [ ] not yet translated |
+| 11.01-The typical set | [ ] not yet translated |
+| 11.04-How many chains and iterations | [ ] not yet translated |
+| 11.06-How many digits to report | [ ] not yet translated |
+| 11.08-Exercises | [ ] not yet translated |
+| 11.09-Exercises, Gaussian process and HMC | [ ] not yet translated |
+| 12.02-Discovering computational challenges | [ ] not yet translated |
+| 12.03-Failure modes and steps forward | [ ] not yet translated |
+| 12.04-Using modeling ideas to address computing problems | [ ] not yet translated |
+| 12.06-Exercises | [ ] not yet translated |
+| 12.07-Exercises, declining exponentials and treatment error models | [ ] not yet translated |
+| 13.01-Approximations based on posterior modes | [ ] not yet translated |
+| 13.02-Variational inference and Pathfinder | [ ] not yet translated |
+| 13.03-Simulation-based inference | [ ] not yet translated |
+| 13.04-Divide-and-conquer algorithms | [ ] not yet translated |
+| 13.05-Fitting simpler models | [ ] not yet translated |
+| 13.08-Exercises | [ ] not yet translated |
+| 13.09-Exercises, MRP and variational inference | [ ] not yet translated |
+| 14.01-The process of simulation-based calibration checking | [ ] not yet translated |
+| 14.02-Visual and numerical calibration diagnostics | [ ] not yet translated |
+| 14.03-Incorporating calibration checking into workflow | [ ] not yet translated |
+| 14.05-Exercises | [ ] not yet translated |
+| 14.06-Exercises, SBC for the bioassay model | [ ] not yet translated |
+| 14.07-Exercises, SBC for the exam model | [ ] not yet translated |
+| 15.01-Writing code for single or multiple uses | [ ] not yet translated |
+| 15.02-Version control | [ ] not yet translated |
+| 15.03-Testing as you go | [ ] not yet translated |
+| 15.04-Making it essentially reproducible | [ ] not yet translated |
+| 15.05-Making it readable and maintainable | [ ] not yet translated |
+| 15.06-Exercises | [ ] not yet translated |
+| 16.01-Model for two movies | [ ] not yet translated |
+| 16.02-Extending the model to J movies | [ ] not yet translated |
+| 16.03-Item-response model for raters and movies | [ ] not yet translated |
+| 17.01-Priors for linear models | [ ] not yet translated |
+| 17.02-Priors for linear multilevel models | [ ] not yet translated |
+| 17.03-Priors for generalized linear multilevel models | [ ] not yet translated |
+| 17.04-Model checking | [ ] not yet translated |
+| 18.01-Initial models | [ ] not yet translated |
+| 18.02-Model extension and sensitivity analysis | [ ] not yet translated |
+| 18.03-Model refinement and treatment effect | [ ] not yet translated |
+| 18.04-Sensitivity to the data model and predictive performance | [ ] not yet translated |
+| 19.01-A test with uncertain sensitivity and specificity | [ ] not yet translated |
+| 19.02-Hierarchical model for varying testing conditions | [ ] not yet translated |
+| 19.03-Prior sensitivity analysis | [ ] not yet translated |
+| 19.04-Extensions of the model | [ ] not yet translated |
+| 20.01-Mixture model for a time series competition | [ ] not yet translated |
+| 21.01-A series of models | [ ] not yet translated |
+| 21.02-Further model checking | [ ] not yet translated |
+| 21.03-Summarizing inferences and simulated-data experimentation | [ ] not yet translated |
+| 22.01-Synthetic data and censoring | [ ] not yet translated |
+| 22.02-Censoring as missing data and discrete outcomes | [ ] not yet translated |
+| 23.01-Finding the bug | [ ] not yet translated |
+| 23.02-Prior rankings and a discrete-data model | [ ] not yet translated |
+| 23.03-Evaluating models based on predictive accuracy | [ ] not yet translated |
+| 24.01-Poisson and negative binomial models | [ ] not yet translated |
+| 24.02-Poisson model with varying intercepts | [ ] not yet translated |
+| 24.03-Zero-inflated negative binomial model | [ ] not yet translated |
+| 25.01-Logistic regression and a model from first principles | [ ] not yet translated |
+| 25.02-Model expansion for the new data | [ ] not yet translated |
+| 26.01-A hidden Markov model for white shark movements | [ ] not yet translated |
+| 26.02-State decoding and model checking | [ ] not yet translated |
+| 26.03-Covariates in the transition probabilities | [ ] not yet translated |
+| 26.04-Varying intercepts by track | [ ] not yet translated |
+| 27.01-The data and additive decompositions | [ ] not yet translated |
+| 27.02-Gaussian process models and the inference workflow | [ ] not yet translated |
+| 27.03-Special days and priors for the day-of-year effects | [ ] not yet translated |
+| 27.04-The final model | [ ] not yet translated |
+| 28.01-Priors for regression coefficients | [ ] not yet translated |
+| 28.02-Marginal posteriors and model checking | [ ] not yet translated |
+| 28.03-Projection predictive variable selection | [ ] not yet translated |
+| 29.01-Fitting and understanding the model | [ ] not yet translated |
+| 29.02-Non-centered parameterizations | [ ] not yet translated |
+| 29.03-Centered parameterization and comparison to lme4 | [ ] not yet translated |
+| 30.01-The simplified model | [ ] not yet translated |
+| 30.02-The full model | [ ] not yet translated |
+| 31.01-Developing the mixture submodel | [ ] not yet translated |
+| 31.02-Developing the logistic regression submodel | [ ] not yet translated |
+| 31.03-Putting it together | [ ] not yet translated |
