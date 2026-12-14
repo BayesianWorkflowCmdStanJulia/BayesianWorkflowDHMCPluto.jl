@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 15 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 19 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -25,10 +25,10 @@ Open points:
 | 06.03-Measurement error experiment | [x] no Stan models (least squares), ported; the slope is attenuated from 0.3 to about 0.1, as in Figure 6.3 |
 | 06.04-Simulating a process and inference | [x] 4 fits of one model (4 scenarios), compared with Stan (largest \|z\| 0.05); regression estimates 10.9 ± 0.6, 11.3 ± 0.8, 11.0 ± 0.8, 9.7 ± 1.1, book 9.7 ± 0.6, 9.7 ± 0.8, 10.5 ± 0.8, 7.3 ± 0.9 (the simulated data differ) |
 | 06.05-Exercises | [x] 4 models, compared with Stan (largest \|z\| 0.07); exercise 6.4 coverage of 50% intervals 0.46, 0.56, 0.48; Latin square elpd_loo -128.6, log scale -128.4 |
-| 07.01-Poststratification | [ ] not yet translated |
-| 07.02-Causal inference as generalization | [ ] not yet translated |
-| 07.03-From inference to decision | [ ] not yet translated |
-| 07.05-Exercises | [ ] not yet translated |
+| 07.01-Poststratification | [x] 1 model, compared with Stan (largest \|z\| 0.05); Figure 7.1 as with CmdStan (book 0.03/0.24, 0.11/0.03); MRP example simulated (no data) |
+| 07.02-Causal inference as generalization | [x] 5 models (8 fits), compared with Stan (largest \|z\| 0.06); SATE/PATE linear -1.09/-0.71 (book -0.96/-0.60), quadratic -1.18/-0.77 (book -1.01/-0.61), logit -0.43/-0.30 (book -0.42/-0.29) (the simulated data differ) |
+| 07.03-From inference to decision | [x] 1 model, compared with Stan (largest \|z\| 0.02); ORBITA with the Cochrane prior Pr(negative, small, large) 0.06/0.80/0.13, book 0.07/0.80/0.13 |
+| 07.05-Exercises | [x] 2 models, compared with Stan (largest \|z\| 0.08); no numbers in the book; average predictive comparison of the incentive 0.058, Stan 0.058 |
 | 08.01-Displaying high-dimensional inference | [ ] not yet translated |
 | 08.02-Posterior predictive checking | [ ] not yet translated |
 | 08.03-Cross validation checking | [ ] not yet translated |
@@ -170,3 +170,9 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * The flat-prior fits of items G and T (all students correct) fail in DynamicHMC too ("Position vector has non-finite elements"); the notebook shows the error.
 * Candidate helpers for the support package: `guessing_lpmf(y, eta)`, `add_affine!(post, name, raw, n; offset, multiplier)` and `divergences(r)`.
 * Fixed here, still in the CmdStan notebook: the `variable` column of the `sim_truth` interval table (`string.(keys(nt))` gives a tuple).
+
+### Chapter 7: Prediction, generalization, and causal inference
+
+* Book: 07.03 ORBITA with the Cochrane prior Pr(negative, small, large) 0.064/0.802/0.135, book 0.07/0.80/0.13. In 07.02 SATE and PATE differ from the book because the simulated data differ (Stan gives the same on these data, as found with CmdStan): linear -1.09 ± 0.11 and -0.71 ± 0.11 (book -0.96 ± 0.10, -0.60 ± 0.11), quadratic -1.18 and -0.77 (book -1.01, -0.61), logit -0.43 and -0.30 (book -0.42, -0.29); logit b3 -12.9 ± 3.5 (book -20.4 ± 7.1). The MRP example (07.01) is simulated because the vouchers data are missing.
+* 07.02: the quadratic model reuses the linear model's log density with another `Ey` and `K`, so the cell under its Stan program defines only those. The four logistic GLM fits use 4000 draws per chain (Stan 1000) to keep Monte Carlo noise out of the comparison; with 1000 draws design 1 gave |z| 0.10.
+* 07.05: the incentives logit model (about 160 parameters) takes about 200 s with ForwardDiff. A `binomial_logit_lpmf` without value-dependent branches would allow ReverseDiff with a compiled tape.
