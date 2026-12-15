@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 64 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 68 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -83,10 +83,10 @@ Open points:
 | 18.02-Model extension and sensitivity analysis | [ ] not yet translated |
 | 18.03-Model refinement and treatment effect | [ ] not yet translated |
 | 18.04-Sensitivity to the data model and predictive performance | [ ] not yet translated |
-| 19.01-A test with uncertain sensitivity and specificity | [ ] not yet translated |
-| 19.02-Hierarchical model for varying testing conditions | [ ] not yet translated |
-| 19.03-Prior sensitivity analysis | [ ] not yet translated |
-| 19.04-Extensions of the model | [ ] not yet translated |
+| 19.01-A test with uncertain sensitivity and specificity | [x] 2 models, compared with Stan (largest \|z\| 0.01); shortest 95% interval of pi (0.001, 0.018), book (0, 1.8%); classical estimate 0.013 (se 0.003), as the book |
+| 19.02-Hierarchical model for varying testing conditions | [x] 2 models, compared with Stan (largest \|z\| 0.03); pi 0.016 (0.000, 0.097) and 0.013 (0.001, 0.021), book 0.016 (0.000, 0.160) and 0.013 (0.001, 0.021); the other Figure 19.3 entries match |
+| 19.03-Prior sensitivity analysis | [x] 55 fits, compared with Stan at tau = (0.5, 0.5) and (1, 1) (largest \|z\| 0.12: pi at (1, 1), an undetermined right tail; the median agrees); median of pi insensitive to tau, interval sensitive, as in the book |
+| 19.04-Extensions of the model | [x] 1 model (MRP, 94 parameters), compared with Stan (largest \|z\| 0.05); p_avg 0.013 (0.000, 0.022) on simulated data |
 | 20.01-Mixture model for a time series competition | [x] 1 model, compared with Stan (largest \|z\| 0.04); theta 0.54/0.24/0.22, sigma 0.40, expected correct 854.2 (sd 10.3); book 0.54/0.24/0.22, 0.40, 854.0 (10.3); odds 1 in 222,000 (normal approximation), book 1 in 240,000 |
 | 21.01-A series of models | [ ] not yet translated |
 | 21.02-Further model checking | [ ] not yet translated |
@@ -254,3 +254,12 @@ Comparison with the book and deviations of the translated notebooks. The compari
 
 * Book: theta 0.54, 0.24, 0.22 and sigma 0.40, as the book; the first ten rows of `prob` are identical; choices zero/negative/positive 559/232/209 (book 560/231/209, one series on the boundary); expected correct 854.2 (sd 10.3), book 854.0 (10.3). The odds of winning are 1 in 222,000 with the normal approximation and 1 in 178,000 with the continuity correction (book 1 in 240,000 and 1 in 190,000); this far in the tail a shift of 0.2 in the expected number correct changes them noticeably, so the difference is Monte Carlo variation. The exact Poisson-binomial odds are 1 in 412,000 (CmdStan notebook 1 in 380,000).
 * Stan's generated quantity `p` is computed in Julia from the draws and agrees with Stan's to within 0.0016.
+
+### Chapter 19: Covid testing
+
+* Book: 19.01 shortest 95% interval of pi (0.0009, 0.0185), book (0, 1.8%); 19.02 Figure 19.3 with weak and strong priors matches the book to two digits (pi 0.016 and 0.013, delta_1 0.798 and 0.822, mu_gamma 5.54 and 5.23, sigma_gamma 1.61 and 0.73), except the upper end of pi with weak priors: 9.7%, book 16%, CmdStan 9.5% (a poorly determined tail).
+* 19.02: the strong-prior fit starts every chain from fixed sensible initial values in place of Stan's Pathfinder inits.
+* 19.03: 55 fits with 10,000 draws per chain (book 50,000), about 5 minutes; Stan runs for 2 of the 55 settings. At tau = (1, 1) the means of pi differ (\|z\| 0.12) and so do the 95% quantiles (0.095 against 0.216), with many divergences in both; the median and quartiles agree. Divergences grow for tau_delta >= 0.75. No chain is stuck at tau_delta = 0.01 (CmdStan has one).
+* 19.03: the log density is written as scalar loops; the broadcast version allocated about 100 times more and crashed Julia 1.13 twice inside garbage collection.
+* 19.04: the simulated data differ from the book's (R) data; the book reports no numbers for this fit.
+* Candidate helpers for the support package: `spin` (shortest posterior interval), `powerscale_dens`, `halfnormal(s)`.
