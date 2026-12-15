@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 59 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 63 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -75,10 +75,10 @@ Open points:
 | 16.01-Model for two movies | [x] 2 models, compared with Stan (largest \|z\| 0.07); theta[1] 3.63 (sd 0.56), theta[2] 3.99 (0.10), sigma_y 1.02; book 3.63 (0.55), 3.99 (0.10), 1.02 |
 | 16.02-Extending the model to J movies | [x] 1 model, compared with Stan (largest \|z\| 0.03); sigma_y 2.00 (true 2); coverage of the 50% and 95% intervals 0.60 and 0.95, as the book describes (Figures 16.1, 16.2) |
 | 16.03-Item-response model for raters and movies | [x] 2 models, compared with Stan (largest \|z\| 0.07); balanced mu 2.92, sigma_a 0.57, sigma_b 0.48, sigma_y 2.02 (book 3.19, 0.54, 0.52, 2.03); unbalanced sigma_a 0.71, sigma_b 0.34 (book 0.55, 0.61); Stan agrees on the same simulated data |
-| 17.01-Priors for linear models | [ ] not yet translated |
-| 17.02-Priors for linear multilevel models | [ ] not yet translated |
-| 17.03-Priors for generalized linear multilevel models | [ ] not yet translated |
-| 17.04-Model checking | [ ] not yet translated |
+| 17.01-Priors for linear models | [x] 4 models, compared with Stan (largest \|z\| 0.05); b0 268.2 (253.1, 283.1), slope 11.33 (7.79, 14.88), sigma 51.1; book 268.17, 11.34 (7.62, 15.10), 51.21; narrow-prior slopes 2.28 and 8.07 against the book's 3.8 and 9.2 (the book used the unfiltered data; Stan agrees with DynamicHMC) |
+| 17.02-Priors for linear multilevel models | [x] 2 models, compared with Stan (largest \|z\| 0.07); fit4 sd 31.8 / 7.14, cor 0.21, slope 11.26, sigma 25.93; book 31.72 / 7.25, 0.21, 11.26, 25.93 |
+| 17.03-Priors for generalized linear multilevel models | [x] 4 models, compared with Stan (largest \|z\| 0.06); fit5 sd 0.128 / 0.023, cor 0.03, b0 5.586, sigma 0.079; book 0.13 / 0.02, 0.04, 5.59, 0.08; fit_ln2 b0 5.59 against the book's 5.53 (unfiltered data) |
+| 17.04-Model checking | [x] 6 models (plus 7 LOO refits), compared with Stan (largest \|z\| 0.07); elpd_diff fit4 vs fit5 -11.7 (4.7), fit4 vs fit4t -39.8 (13.3), fit4t vs fit4lt -3.4 (2.3); book -10.6 (4.1), -38.7 (12.5), -3.7 (2.2) |
 | 18.01-Initial models | [ ] not yet translated |
 | 18.02-Model extension and sensitivity analysis | [ ] not yet translated |
 | 18.03-Model refinement and treatment effect | [ ] not yet translated |
@@ -242,3 +242,10 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 09.08: the project has no ODE package; the pharmacokinetic ODEs are solved in closed form (`pk_amounts`, agrees with a fine RK4 solution to about 12 digits). DynamicHMC takes 0.2 s against 17-29 s of Stan chain time.
 * 09.04 failed three times under `runtests.jl` on the heavily loaded machine without a Julia error (probably killed from outside), then passed (464 s); it runs alone without problems. `runtests.jl` keeps no log for such failures.
 * Candidate helpers for the support package: `post_means(post, t)` (posterior means as `init`), `fit_loo` and `reloo` (LOO with exact refits).
+
+### Chapter 17: Sleep study
+
+* Book: 17.01 b0 268.22 (90% 253.14, 283.14), slope 11.33 (7.79, 14.88), sigma 51.15 (book 268.17, 11.34, 51.21); 17.02 fit4 sd 31.77 / 7.14, cor 0.21, slope 11.26, sigma 25.93 (book 31.72 / 7.25, 0.21, 11.26, 25.93); 17.03 fit5 matches to the book's two digits; 17.04 elpd differences fit4 vs fit5 -11.7 (4.7), fit4 vs fit4t -39.8 (13.3), fit3 vs fit4 -14.6 (9.7), fit3t vs fit4t -45.2 (8.6), fit4t vs fit4lt -3.4 (2.3) (book -10.6 (4.1), -38.7 (12.5), -15.3 (9.0), -44.8 (8.6), -3.7 (2.2)); fit4t sigma 12.21 and nu 2.61 (book 12.23 and 2.63).
+* Deviations, as in the CmdStan notebooks: the narrow-prior slopes of 17.01 (2.28 and 8.07, book 3.8 and 9.2) and the lognormal intercept of 17.03 (5.59, book 5.53) differ because the book apparently used the unfiltered data; Stan gives the same values as DynamicHMC.
+* One `SleepModel` struct covers all models of the chapter, as one Stan program does. The multilevel models use ReverseDiff with a compiled tape, about 3 times faster than ForwardDiff here. `cholesky_factor_corr[2]` becomes `CorrCholeskyFactor(2)` (U, with L = U'). No divergences in any fit.
+* 17.04: the PSIS-LOO refits are DynamicHMC only and are not compared with Stan.
