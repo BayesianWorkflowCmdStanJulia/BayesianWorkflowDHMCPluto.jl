@@ -565,7 +565,7 @@ md" ###### The respondent intercepts: the largest and the 95% quantile of ``|z|`
 # ╔═╡ 1cca27ab-cb08-4501-acf0-e955e1057e15
 if compare_stan
 	DataFrame(map([("park_3", res_3, post_3), ("park_4", res_4, post_final)]) do (name, res, post)
-		z = abs.(compare_posteriors(post, posterior_df(res.fit), [:a_respondent]).z)
+		z = abs.(compare_posteriors(post, posterior_df(res.fit), [:a_respondent]; labels = ("dhmc", "stan")).z)
 		(model = name, max_abs_z = round(maximum(z); digits = 2), q95_abs_z = round(quantile(z, 0.95); digits = 2))
 	end)
 end

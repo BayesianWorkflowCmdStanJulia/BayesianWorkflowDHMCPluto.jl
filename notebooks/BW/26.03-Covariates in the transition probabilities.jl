@@ -845,7 +845,8 @@ end
 if compare_stan
 	res_hmm = compare_with_stan("shark_hmm_model", stan_hmm_model, hmm_data, draws_hmm;
 		params = ["sigma"], seed = 1, init = mu_inits(4))
-	cmp_hmm = insertcols!(compare_posteriors(relabel(draws_hmm)[1], relabel(DataFrame(res_hmm.fit))[1], hmm_pars),
+	cmp_hmm = insertcols!(compare_posteriors(relabel(draws_hmm)[1], relabel(DataFrame(res_hmm.fit))[1], hmm_pars;
+		labels = ("dhmc", "stan")),
 		1, :model => "shark_hmm_model")
 end
 

@@ -955,7 +955,7 @@ begin
 	function hmm_comparison(name, res, draws; relabel_draws = false)
 		s = DataFrame(res.fit)
 		(a, na), (b, nb) = relabel_draws ? ((relabel(draws)[1], 0), (relabel(s)[1], 0)) : (main_mode(draws), main_mode(s))
-		c = insertcols!(compare_posteriors(a, b, hmm_pars), 1, :model => name)
+		c = insertcols!(compare_posteriors(a, b, hmm_pars; labels = ("dhmc", "stan")), 1, :model => name)
 		relabel_draws || println("$name: chains in the main mode: DynamicHMC $na, Stan $nb")
 		c
 	end

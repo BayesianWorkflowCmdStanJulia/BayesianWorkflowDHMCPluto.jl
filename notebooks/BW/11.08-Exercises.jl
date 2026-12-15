@@ -328,7 +328,7 @@ end
 if compare_stan
 	res_cauchy = compare_transformed(
 		compare_with_stan("cauchy", stan_cauchy, nothing, post_cauchy; seed = 118),
-		post_cauchy, θ -> cdf(Cauchy(), θ))
+		post_cauchy, θ -> cdf(Cauchy(), θ); labels = ("dhmc", "stan"))
 	res_tan = compare_with_stan("cauchy_tan", stan_cauchy_tan, nothing, post_tan; seed = 118, params = [:phi])
 	vcat(res_cauchy.comparison, res_tan.comparison)
 end
