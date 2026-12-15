@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 78 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 81 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -88,9 +88,9 @@ Open points:
 | 19.03-Prior sensitivity analysis | [x] 55 fits, compared with Stan at tau = (0.5, 0.5) and (1, 1) (largest \|z\| 0.12: pi at (1, 1), an undetermined right tail; the median agrees); median of pi insensitive to tau, interval sensitive, as in the book |
 | 19.04-Extensions of the model | [x] 1 model (MRP, 94 parameters), compared with Stan (largest \|z\| 0.05); p_avg 0.013 (0.000, 0.022) on simulated data |
 | 20.01-Mixture model for a time series competition | [x] 1 model, compared with Stan (largest \|z\| 0.04); theta 0.54/0.24/0.22, sigma 0.40, expected correct 854.2 (sd 10.3); book 0.54/0.24/0.22, 0.40, 854.0 (10.3); odds 1 in 222,000 (normal approximation), book 1 in 240,000 |
-| 21.01-A series of models | [ ] not yet translated |
-| 21.02-Further model checking | [ ] not yet translated |
-| 21.03-Summarizing inferences and simulated-data experimentation | [ ] not yet translated |
+| 21.01-A series of models | [x] 6 models, compared with Stan (largest \|z\| 0.05); alpha 2.18 ± 0.23, beta -0.28, (a, b) = (0.92, 0.79); LOO against bfit_0h -11.9/-3.8/-3.0; book 2.18, -0.28, (0.92, 0.79), -12.2/-4.4/-3.5 |
+| 21.02-Further model checking | [x] 2 models, compared with Stan (largest \|z\| 0.04); leave-future-out bfit_0h against bfit_4 -1.8 (3.6), book -2.2 (3.4); prior sensitivity small for all parameters |
+| 21.03-Summarizing inferences and simulated-data experimentation | [x] 2 models on 6 datasets, compared with Stan (largest \|z\| 0.10, Monte Carlo error); 300 dogs mu (2.35, 1.21), sigma (0.33, 0.42), rho 0.17 (-0.35, 0.79); book (2.40, 1.28), (0.30, 0.40), -0.02 (-0.39, 0.45) (a different simulation) |
 | 22.01-Synthetic data and censoring | [ ] not yet translated |
 | 22.02-Censoring as missing data and discrete outcomes | [ ] not yet translated |
 | 23.01-Finding the bug | [ ] not yet translated |
@@ -281,3 +281,11 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * The SBC fits run one after another. Running them on Julia threads crashed Julia 1.13.4 now and then (heap corruption found in the GC sweep, with both ReverseDiff and ForwardDiff models, mostly 14.07); `--gcthreads=1` avoided it. Worth reporting upstream.
 * 14.07: a hand-written gradient of the IRT log density (about 8 against 40 microseconds for ReverseDiff, checked against ReverseDiff in the notebook); each SBC fit uses 2 chains of 500 draws after 500 warmup iterations, so the share of fits with R-hat above 1.01 is 72% (CmdStan 90%). The Stan comparison uses 4000 draws per chain on both sides; with 1000 draws \|z\| reached 0.15 in this funnel-shaped posterior.
 * Candidate helpers for the support package: `dhmc_sbc_run` (the `sbc_run` counterpart), and a general hook for hand-written gradients through `dhmc_sample`'s `ad` argument (11.09, 14.07).
+
+### Chapter 21: Dogs
+
+* Book: 21.01 m0 alpha 2.18 ± 0.23 and beta -0.28 ± 0.022, m2 (a, b) = (0.92, 0.79), as the book; LOO against bfit_0h -11.9 (5.5), -3.8 (4.1), -3.0 (3.0), book -12.2 (5.7), -4.4 (4.3), -3.5 (3.1), CmdStan -12.0, -3.9, -3.0. 21.02 leave-future-out bfit_0h against bfit_4 -1.8 (3.6), book -2.2 (3.4), CmdStan -0.6 (3.5).
+* 21.03: the simulated datasets are those of the CmdStan notebook, so the 300-dog results differ from the book's table as with CmdStan (mu (2.35, 1.21), book (2.40, 1.28); rho 0.17, book -0.02); Stan agrees with DynamicHMC within \|z\| 0.07 on the same data. In the 30-dog simulation 30% and 33% of the 50% intervals contain the true values (book about half), as with CmdStan. The \|z\| of 0.101 (sigma_logit_ab.2) is Monte Carlo error (bulk ESS about 1000).
+* 21.02: the 42 leave-future-out fits use 4 chains of 250 draws (CmdStan 1000) and are not repeated with Stan.
+* The hierarchical models (up to 605 parameters) use ReverseDiff with a compiled tape, 6-7 times faster than ForwardDiff. No divergences in any fit.
+* Candidate helpers for the support package: `bernoulli_logit_sum`, `bernoulli_log_sum`, `log1m_exp`, `student_t3_lpdf`, and a general way to add generated-quantity columns to `posterior_df` (`dogs_post`).
