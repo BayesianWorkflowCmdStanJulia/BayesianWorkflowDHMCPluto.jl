@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 51 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 54 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -72,9 +72,9 @@ Open points:
 | 15.04-Making it essentially reproducible | [x] 1 model, compared with Stan (largest \|z\| 0.03); the same seed gives identical draws; spread of the mean over 5 seeds 0.013 (posterior sd 0.33); records Julia and DynamicHMC package versions |
 | 15.05-Making it readable and maintainable | [x] 4 models, compared with Stan (largest \|z\| 0.05); shared Julia functions replace the Stan functions block |
 | 15.06-Exercises | [x] 5 models, compared with Stan (largest \|z\| 0.03); the bimodal flagged and rewritten models compared on sigma and \|mu\|; pedantic-mode warnings only in the comparison section |
-| 16.01-Model for two movies | [ ] not yet translated |
-| 16.02-Extending the model to J movies | [ ] not yet translated |
-| 16.03-Item-response model for raters and movies | [ ] not yet translated |
+| 16.01-Model for two movies | [x] 2 models, compared with Stan (largest \|z\| 0.07); theta[1] 3.63 (sd 0.56), theta[2] 3.99 (0.10), sigma_y 1.02; book 3.63 (0.55), 3.99 (0.10), 1.02 |
+| 16.02-Extending the model to J movies | [x] 1 model, compared with Stan (largest \|z\| 0.03); sigma_y 2.00 (true 2); coverage of the 50% and 95% intervals 0.60 and 0.95, as the book describes (Figures 16.1, 16.2) |
+| 16.03-Item-response model for raters and movies | [x] 2 models, compared with Stan (largest \|z\| 0.07); balanced mu 2.92, sigma_a 0.57, sigma_b 0.48, sigma_y 2.02 (book 3.19, 0.54, 0.52, 2.03); unbalanced sigma_a 0.71, sigma_b 0.34 (book 0.55, 0.61); Stan agrees on the same simulated data |
 | 17.01-Priors for linear models | [ ] not yet translated |
 | 17.02-Priors for linear multilevel models | [ ] not yet translated |
 | 17.03-Priors for generalized linear multilevel models | [ ] not yet translated |
@@ -224,3 +224,11 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * The book's chapter has no code and no numbers; the notebooks illustrate it, and their results match the CmdStan notebooks.
 * 15.05: the opaque oxygen model needs an explicit `s > 0 || return -Inf`, because Julia's `log` throws where Stan rejects the proposal.
 * 15.06: exercise 15.4 (pedantic mode) is Stan-only; its warnings run in the comparison section, and the text gives the DynamicHMC counterpart of each pattern. The flagged and rewritten models are bimodal in mu, with each chain staying in its starting mode (3 of 4 chains positive in DynamicHMC, 1 of 4 in Stan), so they are compared on sigma and \|mu\|.
+
+### Chapter 16: Rating movies
+
+* Book (16.01, fixed data): theta[1] 3.63 (sd 0.56, 90% 2.68 to 4.52), theta[2] 3.99 (0.10), sigma_y 1.02; book 3.63 (0.55, 2.70 to 4.53), 3.99 (0.10), 1.02.
+* 16.02 and 16.03 simulate their data with Julia's random number generator, so the numbers differ from the book's in the way different simulations do; Stan gives the same values on the same data. In 16.03 mu is 2.92 against the book's 3.19 (true 3), and on the unbalanced data sigma_a is 0.71 and sigma_b 0.34 (book 0.55 and 0.61). The model reduces the genre bias of the raw averages by about 40% (RMSE 0.42 to 0.31) but does not remove it, as with CmdStan.
+* `ratings_1.stan` in the book's repository has no prior on sigma_y; the notebooks use the normal(0, 2.5) prior printed in the book.
+* 16.02 uses ForwardDiff (ReverseDiff was slower for these 41 parameters); DynamicHMC takes 14 s against Stan's 2.3 s of chain time. 16.03 (144 parameters) uses ReverseDiff with a vectorized log density.
+* `normal_lpdf_sum` (from 12.03) is now used in many notebooks: a good candidate for the support package.
