@@ -1,0 +1,12 @@
+# Notebooks that take more than about 12 minutes with the Stan comparisons (local run times,
+# results/dhmc of BayesianWorkflow.jl). test/runtests.jl skips them unless BWP_SLOW=true or
+# BWP_NOTEBOOKS is set; CI runs them weekly and in runs started by hand.
+# One notebook path (relative to notebooks/) per line; `#` starts a comment.
+BW/12.07-Exercises, declining exponentials and treatment error models.jl   # 12.5 min
+BW/22.02-Censoring as missing data and discrete outcomes.jl                 # 12.3 min
+BW/26.01-A hidden Markov model for white shark movements.jl                 # 13.4 min
+BW/26.03-Covariates in the transition probabilities.jl                      # 14.4 min
+BW/26.04-Varying intercepts by track.jl                                     # 19.0 min
+BW/27.03-Special days and priors for the day-of-year effects.jl             # 16.9 min
+BW/27.04-The final model.jl                                                 # 15.1 min
+BW/29.02-Non-centered parameterizations.jl                                  # 13.3 min

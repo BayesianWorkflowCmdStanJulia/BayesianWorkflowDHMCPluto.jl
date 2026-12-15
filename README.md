@@ -63,9 +63,9 @@ All chapters are translated, with the same file names as the BayesianWorkflowCmd
 $ julia --project=. test/runtests.jl
 ```
 
-`BWP_NOTEBOOKS` (run only notebooks whose path contains this text), `BWP_CHAPTERS` (run only these chapters, e.g. `12` or `0,1,2`; CI runs one job per group of chapters), `BWP_NTASKS` (notebooks run at once, default 4), `BWP_TIMEOUT` (seconds per notebook, default 2400) and `BWP_STAN` (`true`: also run the Stan comparisons) control the run. The test runs the cells in the order they are saved in the file, so a cell must come after the cells it uses.
+`BWP_NOTEBOOKS` (run only notebooks whose path contains this text), `BWP_CHAPTERS` (run only these chapters, e.g. `12` or `0,1,2`; CI runs one job per group of chapters), `BWP_NTASKS` (notebooks run at once, default 4), `BWP_TIMEOUT` (seconds per notebook, default 2400), `BWP_STAN` (`true`: also run the Stan comparisons) and `BWP_SLOW` (`true`: also run the slow notebooks listed in `test/slow_notebooks.txt`, which are otherwise skipped unless `BWP_NOTEBOOKS` is set) control the run. The test runs the cells in the order they are saved in the file, so a cell must come after the cells it uses.
 
-On GitHub, CI (`.github/workflows/CI.yml`) runs all notebooks, with the Stan comparisons, on every push to `main` and on every pull request. It checks out the support package's `main` branch next to this project and installs CmdStan.
+On GitHub, CI (`.github/workflows/CI.yml`) runs the notebooks, with the Stan comparisons, on every push to `main` and on every pull request, in parallel jobs of a few chapters each (`BWP_CHAPTERS`); the slow notebooks (those over about 12 minutes, listed in `test/slow_notebooks.txt`) are left out there. A weekly run (Sundays) and runs started by hand (Actions > CI > Run workflow) include them and get a 240-minute limit instead of 120. It checks out the support package's `main` branch next to this project and installs CmdStan.
 
 `test/check_notebook.jl` runs one notebook and prints its comparison with Stan:
 

@@ -10,6 +10,9 @@ using Test
 #
 # Environment variables:
 #   BWP_NOTEBOOKS  only run notebooks whose path contains this text
+#                  (the slow notebooks are then included when they match)
+#   BWP_SLOW       true: also run the slow notebooks listed in test/slow_notebooks.txt
+#                  (skipped by default; CI runs them weekly and when started by hand)
 #   BWP_CHAPTERS   only run the notebooks of these chapters, e.g. "12" or "0,1,2"
 #                  (the number before the first `.` or `-` of the file name)
 #   BWP_NTASKS     number of notebooks run at once (default 4)
@@ -25,6 +28,13 @@ const FILTER = get(ENV, "BWP_NOTEBOOKS", "")
 const CHAPTERS = [parse(Int, strip(c)) for c in split(get(ENV, "BWP_CHAPTERS", ""), ",") if !isempty(strip(c))]
 const NTASKS = parse(Int, get(ENV, "BWP_NTASKS", "4"))
 const TIMEOUT = parse(Int, get(ENV, "BWP_TIMEOUT", "2400"))
+const RUN_SLOW = get(ENV, "BWP_SLOW", "false") == "true" || !isempty(FILTER)
+
+# One notebook path (relative to notebooks/) per line; `#` starts a comment.
+const SLOW = let file = joinpath(@__DIR__, "slow_notebooks.txt")
+    isfile(file) ? filter(!isempty, [strip(replace(l, r"#.*" => "")) for l in readlines(file)]) : String[]
+end
+is_slow(path) = relpath(path, NOTEBOOK_DIR) in SLOW
 
 function find_notebooks(dir)
     files = String[]
@@ -61,7 +71,12 @@ function run_notebook(path)
 end
 
 notebooks = find_notebooks(NOTEBOOK_DIR)
+skipped = RUN_SLOW ? String[] : filter(is_slow, notebooks)
+filter!(p -> !(p in skipped), notebooks)
 println("Running $(length(notebooks)) notebooks, $NTASKS at a time (logs in $LOG_DIR).")
+for p in skipped
+    println("Skipping slow notebook $(relpath(p, NOTEBOOK_DIR)) (set BWP_SLOW=true to run it).")
+end
 
 results = asyncmap(run_notebook, notebooks; ntasks = NTASKS)
 
@@ -78,6 +93,11 @@ results = asyncmap(run_notebook, notebooks; ntasks = NTASKS)
         end
         @testset "$name" begin
             @test r.ok
+        end
+    end
+    for p in skipped
+        @testset "$(relpath(p, NOTEBOOK_DIR)) (slow, skipped)" begin
+            @test_skip false
         end
     end
 end

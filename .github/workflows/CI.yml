@@ -4,6 +4,9 @@ name: CI
 # comparisons with Stan (BWP_STAN=true). The notebooks take about 5 hours in
 # all, so they run in parallel jobs, one per group of chapters (BWP_CHAPTERS),
 # each well within the job time limit.
+# The slow notebooks listed in test/slow_notebooks.txt (over about 12 minutes)
+# only run in the weekly run and in runs started by hand (Actions > CI > Run
+# workflow), which also get a longer time limit.
 
 on:
   push:
@@ -11,6 +14,13 @@ on:
       - main
   pull_request:
   workflow_dispatch:
+    inputs:
+      slow:
+        description: Also run the slow notebooks (test/slow_notebooks.txt)
+        type: boolean
+        default: true
+  schedule:
+    - cron: '0 3 * * 0'   # Sundays 03:00 UTC, with the slow notebooks
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -26,7 +36,7 @@ jobs:
   notebooks:
     name: Chapters ${{ matrix.chapters }} - Julia ${{ matrix.version }}
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.slow) && 240 || 120 }}
     strategy:
       fail-fast: false
       matrix:
@@ -84,6 +94,7 @@ jobs:
           BWP_STAN: "true"
           BWP_NTASKS: "2"
           BWP_CHAPTERS: ${{ matrix.chapters }}
+          BWP_SLOW: ${{ (github.event_name == 'schedule' || inputs.slow) && 'true' || 'false' }}
           BWP_TIMEOUT: "5400"
           # Julia 1.13's parallel garbage collector crashed now and then in long notebooks
           JULIA_NUM_GC_THREADS: "1"
