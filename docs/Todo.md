@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 40 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 45 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -48,11 +48,11 @@ Open points:
 | 11.06-How many digits to report | [x] 1 model, compared with Stan (largest \|z\| 0.03); slope 1.94 (0.68, 3.17) per century, book 1.97 (0.673, 3.24); MCSE 0.0127/0.0256/0.0334, book 0.0127/0.0363/0.0325; P(slope > 0) 0.9945, book 0.993 |
 | 11.08-Exercises | [x] 5 models, compared with Stan (largest \|z\| 0.06); exponential decay c 10.4 ± 6.6 (b = 0.2) and 21.2 ± 4.7 (c = 20), text 10 ± 6 and 21 ± 5; the Cauchy tails are underexplored when sampled directly (q99 14.6, exact 31.8), the tan version gives 27.8 |
 | 11.09-Exercises, Gaussian process and HMC | [x] 2 models, compared with Stan (largest \|z\| 0.05); hand-written gradient of the GP log density; a Laplace approximation replaces Pathfinder and fails (rho 0.12, MCMC 2.3) |
-| 12.02-Discovering computational challenges | [ ] not yet translated |
-| 12.03-Failure modes and steps forward | [ ] not yet translated |
-| 12.04-Using modeling ideas to address computing problems | [ ] not yet translated |
-| 12.06-Exercises | [ ] not yet translated |
-| 12.07-Exercises, declining exponentials and treatment error models | [ ] not yet translated |
+| 12.02-Discovering computational challenges | [x] 2 models, compared with Stan (largest \|z\| 0.06); optimizer grid as in the book; Stan's optimizer within about 0.0002 of the mode (book about 0.003) |
+| 12.03-Failure modes and steps forward | [x] 18 models, compared with Stan (largest \|z\| 0.10, not counting the improper, bimodal, stuck-chain and funnel fits); constant column cor -0.9995 (book -0.999); funnel R-hat 1.17/1.06/1.00 (book 1.17/1.13/1.00) |
+| 12.04-Using modeling ideas to address computing problems | [x] 6 models, compared with Stan (largest \|z\| 0.05 on converged fits); (b1, b2) = (0.1, 2.0) fits and (0.1, 0.2) fails, as in the book; Lotka-Volterra uses a hand-written RK4 solver (no ODE package in the project) |
+| 12.06-Exercises | [x] 18 models, compared with Stan (largest \|z\| 0.06, plus 0.10 for the marginalized model at sigma_x* = 5); the latent measurement-error fits at sigma_x* >= 5 converge in neither sampler |
+| 12.07-Exercises, declining exponentials and treatment error models | [x] 30 models, compared with Stan (largest \|z\| 0.06 on converged fits); free_b2 = 0.2 with sigma 0.05 fails in DynamicHMC (R-hat 1.61) where Stan is fine; notebook takes 747 s with Stan |
 | 13.01-Approximations based on posterior modes | [x] 2 models (the centered 8 schools model only optimized), compared with Stan (largest \|z\| 0.06); Laplace (`dhmc_quap`) Pareto k 0.58 (CmdStan about 0.7); PSIS corrects the beta mean from 6.51 to 8.82 (NUTS 8.85) |
 | 13.02-Variational inference and Pathfinder | [x] 3 models, compared with Stan (largest \|z\| 0.03); ADVI and Pathfinder written in the notebook: sd of beta mean-field 2.6, full-rank 2.9, NUTS 3.9; Pathfinder mean 6.4 (CmdStan 6.43) |
 | 13.03-Simulation-based inference | [x] 1 model, compared with Stan (largest \|z\| 0.01); ABC table as with CmdStan |
@@ -209,3 +209,12 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 11.08: the Cauchy has no mean, so the direct model is compared on u = F(theta) and the tan version on phi. Sampled directly, DynamicHMC underexplores the Cauchy tails (q05/q95 about ∓5 and q99 14.6, exact ∓6.31 and 31.8); the tan parameterization gives -5.7, 6.8 and 27.8.
 * 11.09: NUTS needs tree depth 8 for almost every draw of the 164-parameter Gaussian process; ForwardDiff and ReverseDiff are 40-90 times slower than a hand-written gradient (checked against ForwardDiff to about 5e-9), which the notebook uses via `ad = :manual`. `BLAS.set_num_threads(1)` is set. Pathfinder is replaced by a Laplace approximation on the unconstrained scale, which converges to a joint mode with a very short length scale (rho 0.12 against 2.3 from MCMC). The notebook takes about 6.5 minutes with the Stan comparison.
 * Candidate helpers for the support package: `compare_transformed(res, post, g)`, `dhmc_laplace(model, t; ad, ndraws, rng)`, `treedepth_hits(r)`.
+
+### Chapter 12: Computational problems
+
+* Book: the optimizer grid of 12.02 as in the book; 12.03 constant-column correlation -0.9995 (book -0.999), funnel R-hat 1.17/1.06/1.00 and bulk ESS 18/72/1312 (book 1.17/1.13/1.00 and 19/28/1382); the gamma model has 871 trajectories at maximum tree depth (Stan 1090); 12.04 (b1, b2) = (0.1, 2.0) fits and (0.1, 0.2) fails, the fitted curve about 1.8 exp(-0.135 x), as in the book.
+* Many fits in this chapter are failures on purpose (improper posteriors, bimodal t4, stuck chains, funnels, near-flat priors); there |z| is not meaningful, and each comparison section says which. DynamicHMC and Stan fail in the same places, with similar numbers of divergences, with one exception: 12.07 free_b2 = 0.2, sigma 0.05 fails in DynamicHMC (R-hat 1.61, 1001 divergences) where Stan is fine. In 12.03 all 4 DynamicHMC chains of the bimodal t4 model are in the +4.5 mode; Stan has 2 of 4 in the -4.2 mode.
+* 12.04: the project has no ODE package; the Lotka-Volterra model uses a fixed-step RK4 solver written in the notebook (20 steps per year), and agrees with Stan's rk45 for N = 8 and N = 20. An ODE package (OrdinaryDiffEq) could replace it.
+* `normal_lpdf_sum` uses `dot(r, r)` in place of `sum(abs2, r)`: about 10 times faster under ReverseDiff.
+* 12.07 runs 747 s with the Stan comparison (the failing sum-of-exponentials fits and the wide-prior runs dominate); each Stan program is compiled once and relabeled.
+* Candidate helpers for the support package: `diagnostics(r, vars)`, `divergent_draws(r)`, `dhmc_sample_stan_inits` (Stan-like initial values, redraws non-finite starts, catches failing chains), `normal_lpdf_sum` (dot version), `relabel(res, label)`.
