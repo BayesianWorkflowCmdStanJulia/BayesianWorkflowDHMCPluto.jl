@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 72 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 78 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -60,12 +60,12 @@ Open points:
 | 13.05-Fitting simpler models | [x] 1 model in 4 variants, compared with Stan (largest \|z\| 0.53: sigma0 of the centered full model, a funnel that neither sampler samples reliably; a non-centered reference is added) |
 | 13.08-Exercises | [x] 5 models, compared with Stan (largest \|z\| 0.25: tau of the centered one-group model, a funnel; the others below 0.07); CD4 slope -2.92 (0.51) per year; Laplace + PSIS k 0.68 |
 | 13.09-Exercises, MRP and variational inference | [x] 2 models (3 comparisons), compared with Stan (largest \|z\| 0.06); MRP RMSE 0.038 against 0.066 for raw means; ADVI variance over conditional variance 0.97-1.09 (CmdStan 1.03-1.22) |
-| 14.01-The process of simulation-based calibration checking | [ ] not yet translated |
-| 14.02-Visual and numerical calibration diagnostics | [ ] not yet translated |
-| 14.03-Incorporating calibration checking into workflow | [ ] not yet translated |
-| 14.05-Exercises | [ ] not yet translated |
-| 14.06-Exercises, SBC for the bioassay model | [ ] not yet translated |
-| 14.07-Exercises, SBC for the exam model | [ ] not yet translated |
+| 14.01-The process of simulation-based calibration checking | [x] 1 model, compared with Stan (largest \|z\| 0.03); 500 SBC fits with `dhmc_sbc_run` pass (gamma mu 0.005, sigma 0.027, threshold 0.0027); N = 2 coverage 0.49/0.79 (fixed truth) and 0.50/0.79 (drawn from the prior), as with CmdStan |
+| 14.02-Visual and numerical calibration diagnostics | [x] no models, ported (simulated rank scenarios only) |
+| 14.03-Incorporating calibration checking into workflow | [x] 3 models, compared with Stan (largest \|z\| 0.06); wide priors: divergences in 80% and 76% of fits (CmdStan 81% and 77%), both pass; the sigma-as-variance bug fails on sigma; posterior SBC: NUTS passes, mean-field ADVI fails for a only (CmdStan's stochastic ADVI fails for a and b) |
+| 14.05-Exercises | [x] 2 models, compared with Stan (largest \|z\| 0.03); recip regression divergent in 10/54/88% of fits for N = 100/10/1 (CmdStan 9/54/89%), sigma fails at N = 1; bioassay passes, 13% divergent |
+| 14.06-Exercises, SBC for the bioassay model | [x] 1 model, compared with Stan (largest \|z\| 0.06); sigma0 = 100: b fails just; sigma0 = 5: a passes (failed with CmdStan); all 9 designs pass (J = 10, n = 1 failed with CmdStan) |
+| 14.07-Exercises, SBC for the exam model | [x] 1 model (84 parameters compared), compared with Stan (largest \|z\| 0.09, 4000 draws per chain); all 14 SBC checks pass (CmdStan: mu_beta failed with the tighter hyperpriors); divergences 42% and 33% (CmdStan 49% and 36%); hand-written gradient, 2 chains of 500 draws per SBC fit |
 | 15.01-Writing code for single or multiple uses | [x] 3 models, compared with Stan (largest \|z\| 0.05); the book has no code or numbers; exam mu 59.7 (sd 2.5), the single-use and general fits identical draw for draw |
 | 15.02-Version control | [x] 2 models, compared with Stan (largest \|z\| 0.07); the git demo versions the Julia model source in a temporary repository |
 | 15.03-Testing as you go | [x] no models; ported with the DynamicHMC support package |
@@ -272,3 +272,12 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * One `CannabisUse` model serves all fits, as one Stan program does; ReverseDiff with a compiled tape and vectorized likelihoods; the beta-binomial is written with `loggamma` (7 times faster gradients than `logpdf(BetaBinomial)`).
 * LOO refits (Pareto k > 0.7) run 2 chains of 500 draws after a shorter warmup, started at the full-data posterior means (CmdStan 4 of 1000).
 * Candidate helpers for the support package: `beta_binomial_logit_lpmf` (loggamma kernel), `draws_nt(r)`.
+
+### Chapter 14: Simulation-based calibration checking
+
+* The book's chapter has no numerical results (Figures 14.1-14.4 and the exercises); the SBC results are compared with the CmdStan notebooks on the same simulated datasets. Divergence fractions agree closely (for example 80% and 76% against 81% and 77% in 14.03, 10/54/88% against 9/54/89% in 14.05).
+* `dhmc_sbc_run` (in the notebooks) takes the same arguments and returns the same columns as `sbc_run` of the CmdStan support package, with the same seeds; `derived` adds derived draws, `fit` replaces NUTS (for example by ADVI).
+* Different outcomes than with CmdStan, each explained in the notebook: 14.03 mean-field ADVI fails only for a (the `advi` of 13.02 is an L-BFGS optimum of the ELBO, without the noise of Stan's stochastic ADVI); 14.06 sigma0 = 5 a passes and the design J = 10, n = 1 passes; 14.07 mu_beta passes with the tighter hyperpriors.
+* The SBC fits run one after another. Running them on Julia threads crashed Julia 1.13.4 now and then (heap corruption found in the GC sweep, with both ReverseDiff and ForwardDiff models, mostly 14.07); `--gcthreads=1` avoided it. Worth reporting upstream.
+* 14.07: a hand-written gradient of the IRT log density (about 8 against 40 microseconds for ReverseDiff, checked against ReverseDiff in the notebook); each SBC fit uses 2 chains of 500 draws after 500 warmup iterations, so the share of fits with R-hat above 1.01 is 72% (CmdStan 90%). The Stan comparison uses 4000 draws per chain on both sides; with 1000 draws \|z\| reached 0.15 in this funnel-shaped posterior.
+* Candidate helpers for the support package: `dhmc_sbc_run` (the `sbc_run` counterpart), and a general hook for hand-written gradients through `dhmc_sample`'s `ad` argument (11.09, 14.07).
