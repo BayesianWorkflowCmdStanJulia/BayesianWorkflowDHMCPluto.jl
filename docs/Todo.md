@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 105 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 109 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -105,10 +105,10 @@ Open points:
 | 26.02-State decoding and model checking | [x] 1 model, compared with Stan (largest \|z\| 0.08); generated quantities computed in Julia, state-1 probability means within 0.008 of Stan's; chum decoded as state 1 in 99% of draws (CmdStan 99%) |
 | 26.03-Covariates in the transition probabilities | [x] 2 models, compared with Stan (largest \|z\| 0.05); chum coefficients -0.61 and 2.34 (Stan -0.62 and 2.33; the book reports none) |
 | 26.04-Varying intercepts by track | [x] 2 models, compared with Stan (largest \|z\| 0.06); 175 parameters with a trackwise ForwardDiff gradient; sigma_tpm 1.00 and 0.94 (the book reports none) |
-| 27.01-The data and additive decompositions | [ ] not yet translated |
-| 27.02-Gaussian process models and the inference workflow | [ ] not yet translated |
-| 27.03-Special days and priors for the day-of-year effects | [ ] not yet translated |
-| 27.04-The final model | [ ] not yet translated |
+| 27.01-The data and additive decompositions | [x] 3 models, compared with Stan (largest \|z\| 0.05) |
+| 27.02-Gaussian process models and the inference workflow | [x] 5 models, compared with Stan (largest \|z\| 0.37: short runs with hyperparameter ESS 20-300 in both samplers); mode -0.05/1.13/0.18/0.81 (book -0.06/1.1/0.18/0.81); Laplace k 1.18 (book 1.0); length scale 487 days (book about 485); explained variance 89% and 90%, as the book |
+| 27.03-Special days and priors for the day-of-year effects | [x] 6 models, compared with Stan (\|z\| large for horseshoe lambdas, prior-dominated periodic coefficients and the unconverged short runs of both samplers; sigma and the floating-day effects agree); LOO 8 RHS ahead of 8t by 8.0 (4.8) (CmdStan 8t ahead by 12.5); nu 0.73 |
+| 27.04-The final model | [x] 1 model, compared with Stan (largest \|z\| 0.88: sigma_f4, ESS < 10 in both samplers); 2 chains of 300 draws (CmdStan 4 of 1000); nu 0.76 (book about 0.6); Pr(negative) April 1st 0.96 and Halloween 0.85 (book 0.92 and 0.83) |
 | 28.01-Priors for regression coefficients | [x] 3 models (5 fits), compared with Stan (largest \|z\| 0.11: a horseshoe local scale lambda with a Cauchy-like posterior tail; 0.06 otherwise); flat prior R2 0.28, LOO-R2 0.14 (book 0.32, 0.19, as with CmdStan); R2D2 better than the wide normal prior with probability 0.90 (book 0.94) |
 | 28.02-Marginal posteriors and model checking | [x] 1 model, compared with Stan (largest \|z\| 0.05); Bayesian R2 0.21; Medu/Fedu posterior correlation -0.59 with little mass near (0, 0), as in Figure 28.5 |
 | 28.03-Projection predictive variable selection | [x] 1 model (2 fits), compared with Stan (largest \|z\| 0.07); Portuguese R2 0.34, LOO-R2 0.31 (book 0.31, 0.27; CmdStan as here); suggested sizes math 6, Portuguese 8 (book 4 and 7, CmdStan 6 and 7) |
@@ -366,3 +366,14 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * The covariate and varying-intercept models start at the relabeled means of the basic DynamicHMC fit; Stan gets the same inits.
 * Run times with the Stan comparison are 13-20 minutes for 26.01, 26.03 and 26.04 (the DynamicHMC parts 5, 5 and 8 minutes; the rest is Stan, 10-chain fits in 26.01).
 * Candidate helpers for the support package: `stan_init`, `dhmc_sample_inits` (one chain per initial value, merged into one `DHMCResult`), `lp_draws`, `dhmc_sample_gradient` (NUTS on any LogDensityProblems object with its own gradient), the trackwise-gradient pattern.
+
+### Chapter 27: Births
+
+* Book: 27.02 mode -0.054, 1.13, 0.18, 0.81 (book -0.06, 1.1, 0.18, 0.81); Laplace Pareto k 1.18 (book 1.0); sigma_f1 0.58, length scale 0.23 = 487 days, sigma 0.813 (book 0.58, 0.23, about 485 days, 0.81); periodic length scale 89 days and variance shares 32% and 8% (book about 91 days, 36% and 8%); beta_f3 0.357, 0.125, 0.041, 0.173, -1.107, -1.524 (book 0.35, 0.13, 0.041, 0.17, -1.1, -1.5); explained variance 89% and 90%, as the book. 27.04 nu 0.76 (book about 0.6, CmdStan 0.71); Pr(negative effect) April 1st 0.96 and Halloween 0.85 (book 0.92 and 0.83); Memorial Day -14% (book 15%).
+* All models use hand-written gradients (`ad = :manual`, checked against ForwardDiff to about 1e-14); models that are linear in beta use a precomputed Gram matrix, so a gradient takes microseconds instead of a pass over the 7305 days.
+* Pathfinder is replaced by draws from a Laplace approximation (L-BFGS and a finite-difference Hessian) as initial values; Pathfinder runs only in the Stan comparison. The short runs have 115 warmup iterations (Stan 100) and 100 draws per chain.
+* The short runs of 27.02-27.04 are far from converged in both samplers (hyperparameter ESS 20-300 in 27.02, below 10 for sigma_f4 in 27.04; DynamicHMC 8rhs R-hat up to 1.64, CmdStan up to 2.5), so many \|z\| are above 0.1 (in 27.03 up to 80 for the horseshoe lambdas, whose posteriors have very heavy tails); the notebooks explain this. sigma, the floating-day effects and sigma_f4 agree in 27.03.
+* 27.03: models 5, 8t and 8rhs use 2 chains; 8t and 8rhs start from the last draws of model 8, because 8t chains got stuck in a corner. The LOO comparison puts 8 RHS ahead of 8t by 8.0 (4.8), CmdStan the other way round by 12.5 (3.9): with these runs the difference is not reliable.
+* 27.04 runs 2 chains of 300 warmup and 300 draws with delta 0.95, started at the model-8 mode (CmdStan 4 chains of 500 and 1000).
+* Run times: 27.03 about 14 minutes with the Stan comparison and 13.5 without, 27.04 10-15 minutes.
+* Candidate helpers for the support package: the HSGP basis functions (`PHI`, `PHI_periodic`, `diagSPD_EQ`, `diagSPD_periodic`), the `ad = :manual` adapter, `short_mcmc` (single-chain runs merged into one `DHMCResult`), the Helmert sum-to-zero transform with its gradient.
