@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 63 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 64 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -87,7 +87,7 @@ Open points:
 | 19.02-Hierarchical model for varying testing conditions | [ ] not yet translated |
 | 19.03-Prior sensitivity analysis | [ ] not yet translated |
 | 19.04-Extensions of the model | [ ] not yet translated |
-| 20.01-Mixture model for a time series competition | [ ] not yet translated |
+| 20.01-Mixture model for a time series competition | [x] 1 model, compared with Stan (largest \|z\| 0.04); theta 0.54/0.24/0.22, sigma 0.40, expected correct 854.2 (sd 10.3); book 0.54/0.24/0.22, 0.40, 854.0 (10.3); odds 1 in 222,000 (normal approximation), book 1 in 240,000 |
 | 21.01-A series of models | [ ] not yet translated |
 | 21.02-Further model checking | [ ] not yet translated |
 | 21.03-Summarizing inferences and simulated-data experimentation | [ ] not yet translated |
@@ -249,3 +249,8 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * Deviations, as in the CmdStan notebooks: the narrow-prior slopes of 17.01 (2.28 and 8.07, book 3.8 and 9.2) and the lognormal intercept of 17.03 (5.59, book 5.53) differ because the book apparently used the unfiltered data; Stan gives the same values as DynamicHMC.
 * One `SleepModel` struct covers all models of the chapter, as one Stan program does. The multilevel models use ReverseDiff with a compiled tape, about 3 times faster than ForwardDiff here. `cholesky_factor_corr[2]` becomes `CorrCholeskyFactor(2)` (U, with L = U'). No divergences in any fit.
 * 17.04: the PSIS-LOO refits are DynamicHMC only and are not compared with Stan.
+
+### Chapter 20: Time series competition
+
+* Book: theta 0.54, 0.24, 0.22 and sigma 0.40, as the book; the first ten rows of `prob` are identical; choices zero/negative/positive 559/232/209 (book 560/231/209, one series on the boundary); expected correct 854.2 (sd 10.3), book 854.0 (10.3). The odds of winning are 1 in 222,000 with the normal approximation and 1 in 178,000 with the continuity correction (book 1 in 240,000 and 1 in 190,000); this far in the tail a shift of 0.2 in the expected number correct changes them noticeably, so the difference is Monte Carlo variation. The exact Poisson-binomial odds are 1 in 412,000 (CmdStan notebook 1 in 380,000).
+* Stan's generated quantity `p` is computed in Julia from the draws and agrees with Stan's to within 0.0016.
