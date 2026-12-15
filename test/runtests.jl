@@ -10,6 +10,8 @@ using Test
 #
 # Environment variables:
 #   BWP_NOTEBOOKS  only run notebooks whose path contains this text
+#   BWP_CHAPTERS   only run the notebooks of these chapters, e.g. "12" or "0,1,2"
+#                  (the number before the first `.` or `-` of the file name)
 #   BWP_NTASKS     number of notebooks run at once (default 4)
 #   BWP_TIMEOUT    seconds allowed per notebook (default 2400)
 #   BWP_STAN       true: also run the Stan comparisons (needs a CmdStan installation);
@@ -20,6 +22,7 @@ const NOTEBOOK_DIR = joinpath(PROJECT_DIR, "notebooks")
 const LOG_DIR = mktempdir()
 
 const FILTER = get(ENV, "BWP_NOTEBOOKS", "")
+const CHAPTERS = [parse(Int, strip(c)) for c in split(get(ENV, "BWP_CHAPTERS", ""), ",") if !isempty(strip(c))]
 const NTASKS = parse(Int, get(ENV, "BWP_NTASKS", "4"))
 const TIMEOUT = parse(Int, get(ENV, "BWP_TIMEOUT", "2400"))
 
@@ -29,7 +32,10 @@ function find_notebooks(dir)
         endswith(name, ".jl") || continue
         path = joinpath(root, name)
         occursin("### A Pluto.jl notebook ###", read(path, String)) || continue
-        occursin(FILTER, relpath(path, dir)) && push!(files, path)
+        occursin(FILTER, relpath(path, dir)) || continue
+        m = match(r"^(\d+)[.-]", name)
+        isempty(CHAPTERS) || (m !== nothing && parse(Int, m[1]) in CHAPTERS) || continue
+        push!(files, path)
     end
     return sort(files)
 end

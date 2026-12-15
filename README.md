@@ -63,7 +63,7 @@ All chapters are translated, with the same file names as the BayesianWorkflowCmd
 $ julia --project=. test/runtests.jl
 ```
 
-`BWP_NOTEBOOKS` (run only notebooks whose path contains this text), `BWP_NTASKS` (notebooks run at once, default 4), `BWP_TIMEOUT` (seconds per notebook, default 2400) and `BWP_STAN` (`true`: also run the Stan comparisons) control the run. The test runs the cells in the order they are saved in the file, so a cell must come after the cells it uses.
+`BWP_NOTEBOOKS` (run only notebooks whose path contains this text), `BWP_CHAPTERS` (run only these chapters, e.g. `12` or `0,1,2`; CI runs one job per group of chapters), `BWP_NTASKS` (notebooks run at once, default 4), `BWP_TIMEOUT` (seconds per notebook, default 2400) and `BWP_STAN` (`true`: also run the Stan comparisons) control the run. The test runs the cells in the order they are saved in the file, so a cell must come after the cells it uses.
 
 On GitHub, CI (`.github/workflows/CI.yml`) runs all notebooks, with the Stan comparisons, on every push to `main` and on every pull request. It checks out the support package's `main` branch next to this project and installs CmdStan.
 
