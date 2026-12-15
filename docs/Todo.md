@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 89 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 91 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -99,8 +99,8 @@ Open points:
 | 24.01-Poisson and negative binomial models | [x] 5 models, compared with Stan (largest \|z\| 0.07); Poisson elpd_loo -5489 (703) with 13 exact refits (book -5477 (700) with moment matching); NB -881.9 (38.4), book -882.1 (38.3); NB against Poisson -4607 (683), book -4595 (680) |
 | 24.02-Poisson model with varying intercepts | [x] 2 models, compared with Stan (largest \|z\| 0.09, one z_id); conditional LOO -632.6 (book -625.3); K-fold NB -4.6 (7.7) and -1.6 (7.1) (book -0.7 and -0.6, CmdStan -4.8 and -1.7); integrated LOO -878.5, NB -3.2 (7.6) (book -878.4, -3.7 (7.6)) |
 | 24.03-Zero-inflated negative binomial model | [x] 4 models, compared with Stan (largest \|z\| 0.03); ZINB -859.1 (37.8), NB -22.8 (6.9) (book -859.1 (37.8), -23.0 (7.0)); without treatment -8.2 (4.7) (book -8.4 (4.6)) |
-| 25.01-Logistic regression and a model from first principles | [ ] not yet translated |
-| 25.02-Model expansion for the new data | [ ] not yet translated |
+| 25.01-Logistic regression and a model from first principles | [x] 2 models, compared with Stan (largest \|z\| 0.01); a 2.23, b -0.26, sigma 1.53 degrees (sd 0.02), as the book |
+| 25.02-Model expansion for the new data | [x] 9 models, compared with Stan (largest \|z\| 0.09); model 4 1.02 degrees, 0.080, 0.003; LOO -0.5 (0.2) and -12.9 (4.5), book -0.6 and -13.0; final model 0.873, 0.133, 4.36, 1.06, 0.0006, as the book |
 | 26.01-A hidden Markov model for white shark movements | [ ] not yet translated |
 | 26.02-State decoding and model checking | [ ] not yet translated |
 | 26.03-Covariates in the transition probabilities | [ ] not yet translated |
@@ -312,3 +312,12 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * Book: 22.01 simulation p (0.101, 0.152), book (0.10, 0.16); real cats observed only (0.0228, 0.0266), book (0.02, 0.03); sim2 censored (0.0109, 0.0193) and censoring ignored (0.0445, 0.0454), book (0.01, 0.02) and (0.04, 0.05); the waiting times of 25 and 20 days are reproduced. The book gives no numbers for 22.02; all versions give the same inference, as the book says (censored (0.01738, 0.02064), imputation (0.01755, 0.02086), Poisson (0.01738, 0.02065); the imputation is slightly higher because its imputed time is continuous, Stan gives the same).
 * Stan's `vector<lower=days>` (a lower bound per element) has no TransformVariables counterpart: the imputation models use z = log(days_imputed - days) with the log Jacobian sum(z) added, and compute `days_imputed` from the draws. Their log densities are written as sums with dot products (about 10 s under ReverseDiff, against 260 s for a scalar loop).
 * 22.02 runs 7-12 minutes with the Stan comparison; most of it is the imputation model on the real cats (11,007 parameters), 3-6 minutes for DynamicHMC and about 4.5 for Stan.
+
+### Chapter 25: Golf
+
+* Book: 25.01 a 2.234, b -0.256, sigma 1.527 degrees (sd 0.023), book 2.23, -0.26, 1.53 (0.02). 25.02 model 4 1.020 degrees, sigma_distance 0.0801, sigma_y 0.00305 (book 1.02, 0.08, 0.003); the residual sd halves from model 6 to model 7 (0.0054 to 0.0025), as the book says; integrated PSIS-LOO -0.5 (0.2) and -12.9 (4.5), book -0.6 (0.3) and -13.0 (4.5); final model 0.873 degrees, sigma_distance 0.133, distance_tolerance 4.36, overshot 1.06, epsilon 0.0006, book 0.8730, 0.1326, 4.354, 1.0545, 0.0006. With random inits model 3 does not mix (R-hat about 1.5), as the book warns.
+* Pathfinder is replaced by multi-start L-BFGS (`optim_init`, the best of 10 runs) for the inits of models 3, 5, 10 and 11; the Stan runs start from the same inits. Model 8 starts at model 7's means.
+* Stan's `integrate_1d` becomes Gauss-Legendre quadrature with 64 nodes over the window where the log integrand is within 40 of its maximum; it agrees with Stan's log_lik.
+* Model 8 uses 2000 draws per chain in both samplers (with 1000, sigma_epsilon reached \|z\| 0.17, ESS about 600). Residuals that are constant over the draws are left out of the comparison.
+* Run directly with `include`, 25.02 crashed Julia 1.13 in a parallel GC thread 3 times out of 4, also with allocation-free log densities; under the test runner and collect.jl it ran every time. The same GC crash showed up in 12.06, 14.07 and 19.03.
+* Candidate helpers for the support package: `optim_init` (Pathfinder stand-in), `gauss_legendre` with a windowed `integrate_1d` stand-in, `add_draws!`.
