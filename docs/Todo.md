@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 94 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 96 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -115,8 +115,8 @@ Open points:
 | 29.01-Fitting and understanding the model | [ ] not yet translated |
 | 29.02-Non-centered parameterizations | [ ] not yet translated |
 | 29.03-Centered parameterization and comparison to lme4 | [ ] not yet translated |
-| 30.01-The simplified model | [ ] not yet translated |
-| 30.02-The full model | [ ] not yet translated |
+| 30.01-The simplified model | [x] 1 model, compared with Stan (largest \|z\| 0.04); default inits: chains stuck at k 1, 2.16, 3.67 and 21.8, R-hat 2.2 (book > 2), no slow chains (closed-form solution); L-BFGS reaches the main mode in 19 of 40 runs (book Pathfinder: 10 of 40 fail); MCMC 1 s (book 1 s) |
+| 30.02-The full model | [x] 1 model, compared with Stan (largest \|z\| 0.04); L-BFGS 2.7 s, 15 of 40 runs fail (book 3 s, 29 of 40); Laplace Pareto k 0.34 (book good); MCMC 8 chains 15 s with a dense metric (book 25 s), R-hat <= 1.003 |
 | 31.01-Developing the mixture submodel | [ ] not yet translated |
 | 31.02-Developing the logistic regression submodel | [ ] not yet translated |
 | 31.03-Putting it together | [ ] not yet translated |
@@ -329,3 +329,12 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 28.03: the validated search suggests 8 predictors for Portuguese (book and CmdStan 7); at size 7 the elpd difference is -6.0 (SE 5.1), so the choice is borderline. Math: size 6, as with CmdStan (book 4). `loo_varsel` runs its folds one after another, not on threads.
 * All models use ReverseDiff (3-10 times faster than ForwardDiff for the horseshoe and R2D2); no divergences.
 * Julia 1.13 failed twice in extra runs of 28.03 (once a type-inference error and a hang, once a segfault in a ReverseDiff fit); the test and collect runs passed. 28.03 may occasionally fail in CI.
+
+### Chapter 30: Planetary motion
+
+* The book gives no posterior numbers; its qualitative results are reproduced: with default inits the chains get stuck in different modes (k 1, 2.16, 3.67, 21.8; R-hat 2.2, book > 2); from the optimum MCMC takes about 1 s (30.01, book 1 s) and 15 s (30.02, book 25 s), with R-hat <= 1.003; in 30.02 the posterior is close to the true values.
+* No ODE package: the closed-form solution of the Kepler problem (universal variables, `kepler_positions`) replaces `ode_bdf_tol` and `ode_rk45_tol`; it agrees with a fine leapfrog run to about 1e-10. Its cost does not depend on k, so the book's slow chains in high-k modes (2 to 2000 s) do not occur, while the chains stuck in minor modes do.
+* Pathfinder is replaced by 40 L-BFGS runs from uniform(-2, 2) starts (`optim_runs`), with all chains (DynamicHMC and Stan) starting at the best optimum; 19 of 40 runs reach the main mode in 30.01, 22 in 30.02 (book: Pathfinder fails in 10 and 29 of 40). Pathfinder's Pareto k is replaced by PSIS with a Laplace proposal (0.34, CmdStan Pathfinder 0.70).
+* 30.01 reads the observations from the saved q_obs.csv (Stan's random numbers cannot be reproduced in Julia); the default-init run is computed in the notebook, keeping the warmup draws for Figure 30.1.
+* 30.02 uses a dense metric (tree depth 4-5 against about 7 with the diagonal metric).
+* Candidate helpers for the support package: `optim_runs`, `laplace_pareto_k`, and a `dhmc_sample` option that keeps the warmup draws.
