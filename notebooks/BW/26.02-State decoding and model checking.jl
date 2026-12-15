@@ -150,30 +150,6 @@ begin
 		sum(x -> logpdf(Normal(0, 1), x), xangle) + sum(x -> logpdf(Normal(0, 0.5), x), yangle)
 end;
 
-# ╔═╡ a41efab7-529b-4f63-8d3a-c357c44de778
-begin
-	# Helper, candidate for the support package.
-	# Stan's default initial values: every parameter drawn uniformly on (-2, 2) on the
-	# unconstrained scale; the values in `fixed` replace the drawn ones.
-	stan_init(rng, t; fixed...) =
-		merge(TransformVariables.transform(t, 4 .* rand(rng, TransformVariables.dimension(t)) .- 2), values(fixed))
-	# Helper, candidate for the support package.
-	# One chain from each initial value in `inits` (Stan's `init` with a vector of NamedTuples),
-	# combined in one result.
-	function dhmc_sample_inits(model, t, inits; rng = Random.default_rng(), kwargs...)
-		rs = [dhmc_sample(model, t; nchains = 1, rng, init, kwargs...) for init in inits]
-		BayesianWorkflowDHMCPlutoSupport.DHMCResult(t, rs[1].names, reduce(vcat, [r.chains for r in rs]),
-			reduce(vcat, [r.elapsed for r in rs]))
-	end
-	# Helper, candidate for the support package.
-	# The log density (with the log Jacobian, the analogue of Stan's lp__ up to a constant) of each draw,
-	# chains stacked as in `posterior_df(r)`.
-	function lp_draws(r, model)
-		ℓ = TransformedLogDensity(r.transformation, model)
-		[LogDensityProblems.logdensity(ℓ, q) for ch in r.chains for q in eachcol(ch.posterior_matrix)]
-	end
-end;
-
 # ╔═╡ dcd31923-f5e1-467f-b8d5-1b73260c4413
 md"""
 ###### The Stan program (`stan_hmm`, the book's `step_turn_hmm.stan`; only `state1_prob`, `state_sequence`, `pseudo_residuals` and `llike` are saved, the forward and backward variables are local):
@@ -1036,7 +1012,6 @@ end
 # ╠═2d1b4029-6aa3-4633-ae25-eb0c51fe3900
 # ╟─cd65a7d8-c7e9-478a-950c-0f1f7cf7f174
 # ╠═7fb4dcdc-b6c7-4d6d-9fb8-a4ff632a0fb8
-# ╠═a41efab7-529b-4f63-8d3a-c357c44de778
 # ╟─dcd31923-f5e1-467f-b8d5-1b73260c4413
 # ╠═05805965-8d83-481b-845b-789749ddf141
 # ╠═3f140499-1eee-4bc8-8953-68876f45eefb

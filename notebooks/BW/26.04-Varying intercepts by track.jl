@@ -150,30 +150,6 @@ begin
 		sum(x -> logpdf(Normal(0, 1), x), xangle) + sum(x -> logpdf(Normal(0, 0.5), x), yangle)
 end;
 
-# ╔═╡ a0bb18c8-a343-4157-a84f-f6e6d343f8d7
-begin
-	# Helper, candidate for the support package.
-	# Stan's default initial values: every parameter drawn uniformly on (-2, 2) on the
-	# unconstrained scale; the values in `fixed` replace the drawn ones.
-	stan_init(rng, t; fixed...) =
-		merge(TransformVariables.transform(t, 4 .* rand(rng, TransformVariables.dimension(t)) .- 2), values(fixed))
-	# Helper, candidate for the support package.
-	# One chain from each initial value in `inits` (Stan's `init` with a vector of NamedTuples),
-	# combined in one result.
-	function dhmc_sample_inits(model, t, inits; rng = Random.default_rng(), kwargs...)
-		rs = [dhmc_sample(model, t; nchains = 1, rng, init, kwargs...) for init in inits]
-		BayesianWorkflowDHMCPlutoSupport.DHMCResult(t, rs[1].names, reduce(vcat, [r.chains for r in rs]),
-			reduce(vcat, [r.elapsed for r in rs]))
-	end
-	# Helper, candidate for the support package.
-	# The log density (with the log Jacobian, the analogue of Stan's lp__ up to a constant) of each draw,
-	# chains stacked as in `posterior_df(r)`.
-	function lp_draws(r, model)
-		ℓ = TransformedLogDensity(r.transformation, model)
-		[LogDensityProblems.logdensity(ℓ, q) for ch in r.chains for q in eachcol(ch.posterior_matrix)]
-	end
-end;
-
 # ╔═╡ 8c82ad5d-7ef4-4e45-bc42-7aff2daa7d37
 md"
 The covariate models have the same label switching as the basic HMM: with the book's initial values, 4 chains of the covariate model had ``\hat{R}`` of 1.7 for ``\mu`` and ``\beta`` in the CmdStan notebook, and one chain of the varying-intercept model got stuck in warmup. Here all chains start with the same labeling: at the relabeled posterior means of the basic HMM (fitted without generated quantities), with the intercepts at the logits of its off-diagonal transition probabilities and the other coefficients at 0.
@@ -681,26 +657,6 @@ begin
 	end
 end;
 
-# ╔═╡ 609bebad-f034-4b36-a7f2-94352a7326a2
-begin
-	# Helper, candidate for the support package.
-	# `dhmc_sample` for a LogDensityProblems object `∇ℓ` that computes its own gradient,
-	# with transformation `t` (for the starting point and the names of the draws).
-	function dhmc_sample_gradient(∇ℓ, t; ndraws = 1000, nchains = 4, rng = Random.default_rng(),
-			warmup_stages = default_warmup_stages(), init = nothing)
-		initialization = isnothing(init) ? () : (q = collect(Float64, TransformVariables.inverse(t, init)),)
-		elapsed = Float64[]
-		chains = map(1:nchains) do _
-			t0 = time_ns()
-			ch = mcmc_with_warmup(rng, ∇ℓ, ndraws; reporter = NoProgressReport(), warmup_stages, initialization)
-			push!(elapsed, (time_ns() - t0) / 1e9)
-			ch
-		end
-		names = BayesianWorkflowDHMCPlutoSupport.flat_names(TransformVariables.transform(t, chains[1].posterior_matrix[:, 1]))
-		BayesianWorkflowDHMCPlutoSupport.DHMCResult(t, names, chains, elapsed)
-	end
-end;
-
 # ╔═╡ c2d52b41-12cb-457d-b06f-917b6175c20d
 begin
 	cre_data = (Nstates = 2, Tlen = nrow(ws), track_index, steplength, angle = turnangle, nCovs = 4, covs = covs[:, 2:end],
@@ -1094,7 +1050,6 @@ end
 # ╠═5088dcb4-d3fe-4b7f-acd9-49a417b4ed1b
 # ╟─91924efd-1a48-437c-881f-7ce9862a1236
 # ╠═644ce92b-ca1a-4008-8329-009616ad8ab4
-# ╠═a0bb18c8-a343-4157-a84f-f6e6d343f8d7
 # ╟─8c82ad5d-7ef4-4e45-bc42-7aff2daa7d37
 # ╟─503a1058-4402-4240-823d-b714d79c1e24
 # ╠═eb969d15-5676-4e5f-b739-f35e346e9032
@@ -1106,7 +1061,6 @@ end
 # ╟─7e745659-196f-456d-82a6-8b451c01d407
 # ╟─4e5df0d0-48aa-4e6a-b347-a188553ad659
 # ╠═5c358f7b-ddb0-4a35-b617-f0d3210e8ce6
-# ╠═609bebad-f034-4b36-a7f2-94352a7326a2
 # ╠═c2d52b41-12cb-457d-b06f-917b6175c20d
 # ╠═4092ecd3-3be9-46ca-9d18-f4d909808653
 # ╟─86a90a72-27df-416b-b6f1-e1176ef0d66a

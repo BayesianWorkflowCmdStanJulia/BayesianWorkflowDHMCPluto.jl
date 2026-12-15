@@ -35,32 +35,6 @@ Section 19.4 of the book: the posterior of the prevalence as a function of the p
 The Stan program of the CmdStan notebook is translated to DynamicHMC.jl; the Stan program itself runs in the comparison section at the end of the notebook, for two of the 55 prior settings.
 """
 
-# ╔═╡ 3b8e0e82-1fb6-47ae-821c-af2ea6850dea
-begin
-	"""
-	    add_affine!(post, name, raw, n; offset = 0.0, multiplier = 1.0)
-
-	Stan's `vector<offset = mu, multiplier = sigma>[n] x`: adds the columns `x.1`, …, `x.n`,
-	`x = offset + multiplier * x_raw`, to the draws `post`. `offset` and `multiplier` are
-	numbers or the names of columns of `post`.
-	"""
-	function add_affine!(post, name, raw, n; offset = 0.0, multiplier = 1.0)
-		col(v) = v isa AbstractString ? post[!, v] : v
-		for i in 1:n
-			post[!, "$name.$i"] = col(offset) .+ col(multiplier) .* post[!, "$raw.$i"]
-		end
-		post
-	end
-
-	"""
-	    divergences(r::DHMCResult)
-
-	The number of divergent transitions of all chains.
-	"""
-	divergences(r::DHMCResult) = count(ts -> DynamicHMC.is_divergent(ts.termination),
-		reduce(vcat, [c.tree_statistics for c in r.chains]))
-end;
-
 # ╔═╡ c5a21bae-274d-4328-8ab4-77553915a232
 md"
 The Stan program has the same hierarchical model (here also the sensitivity and specificity of the prevalence study are drawn from the population distributions), with ``\sigma_\delta \sim \text{normal}^+(0, \tau_\delta)`` and ``\sigma_\gamma \sim \text{normal}^+(0, \tau_\gamma)`` as data.
@@ -380,7 +354,6 @@ end
 # ╟─2db2717a-010e-4b63-8995-97016b59941b
 # ╠═8b3a1bd8-55a8-425f-8103-e74e4833a569
 # ╟─e629c4f2-9016-405f-a2f6-e436f59da004
-# ╠═3b8e0e82-1fb6-47ae-821c-af2ea6850dea
 # ╟─c5a21bae-274d-4328-8ab4-77553915a232
 # ╟─091410dc-dbf3-459b-b449-628479c3cc68
 # ╠═ebb78e9f-6fc4-4a3d-957b-a18d85da379b

@@ -132,7 +132,7 @@ generated quantities {
 # ╔═╡ 989eefa4-b01e-44be-a7b6-248730c80090
 begin
 	using Distributions: loggamma
-	# Helper, candidate for the support package: Stan's beta_binomial_lpmf(k | n, a, b) without
+	# Stan's beta_binomial_lpmf(k | n, a, b) without
 	# the binomial coefficient log(n choose k), which does not depend on the parameters
 	beta_binomial_kernel(k, n, a, b) =
 		loggamma(k + a) + loggamma(n - k + b) - loggamma(n + a + b) - loggamma(a) - loggamma(b) + loggamma(a + b)
@@ -188,22 +188,6 @@ begin
 	(m::CannabisUse)(θ) = lprior_cu(m, θ) - sum(abs2, θ.z) / 2 + dot(m.d.w, loglik_terms(m, θ))
 end;
 
-# ╔═╡ 38cba8e2-12ef-4321-82a5-5616abb3fd2a
-# Helper, candidate for the support package (as in notebook 09.04)
-"""
-    post_means(post, t)
-
-The posterior means of the columns of `post` as a NamedTuple of the shape of
-transformation `t` (scalars and vectors only), e.g. as `init` for `dhmc_sample`.
-"""
-function post_means(post::DataFrame, t)
-	template = TransformVariables.transform(t, zeros(TransformVariables.dimension(t)))
-	vals = map(keys(template), values(template)) do k, v
-		v isa Real ? mean(post[!, string(k)]) : [mean(post[!, "$k.$i"]) for i in eachindex(v)]
-	end
-	NamedTuple{keys(template)}(vals)
-end;
-
 # ╔═╡ dbc56f95-160e-4b35-8efb-7db75ae17dea
 begin
 	# design matrix of group * week (+ extra columns), with week 0 (or the first week present) as reference
@@ -234,9 +218,6 @@ begin
 		(N = nrow(df), P = size(X, 2), X, y, trials, family, y_real, varying, J = maximum(idx), id = idx,
 		 prior_int_mean, prior_int_sd, prior_b_sd, prior_sd_family, prior_sd_loc, prior_sd_scale, prior_sigma_scale, w)
 	end
-	# the draws as one row per draw, as NamedTuples
-	draws_nt(r) = [TransformVariables.transform(r.transformation, ch.posterior_matrix[:, s])
-		for ch in r.chains for s in axes(ch.posterior_matrix, 2)]
 	# the draws with Stan's eta, lprior and generated quantities b_Intercept, log_lik and y_rep
 	function cu_post(m::CannabisUse, r; rng = Xoshiro(1))
 		d, θs = m.d, draws_nt(r)
@@ -531,7 +512,6 @@ end
 # ╟─4f8b37ad-70f5-4180-b420-f19132a976b4
 # ╟─132f4193-8d38-4290-a30a-11c50aee5833
 # ╠═989eefa4-b01e-44be-a7b6-248730c80090
-# ╠═38cba8e2-12ef-4321-82a5-5616abb3fd2a
 # ╠═dbc56f95-160e-4b35-8efb-7db75ae17dea
 # ╟─97b22b37-d5ad-4b2a-b685-5c0aee71b3cb
 # ╠═1c18301c-fb68-450b-9484-6292052d9bc8

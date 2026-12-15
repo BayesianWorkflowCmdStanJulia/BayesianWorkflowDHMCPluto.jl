@@ -61,11 +61,6 @@ end;
 coverage(draws, truth) = (cover_50 = mean([quantile(draws[:, j], 0.25) <= truth[j] <= quantile(draws[:, j], 0.75) for j in eachindex(truth)]),
 	cover_95 = mean([quantile(draws[:, j], 0.025) <= truth[j] <= quantile(draws[:, j], 0.975) for j in eachindex(truth)]));
 
-# ╔═╡ 05be2235-eca8-61f2-99cf-666b90c9a25e
-# Helper (as in notebook 12.03): the normal log density of a vector, up to a constant
-# (as Stan's `~` statement); `dot(r, r)` keeps the automatic differentiation cheap.
-normal_lpdf_sum(y, mu, sigma::Real) = (r = y .- mu; -dot(r, r) / (2 * sigma^2) - length(y) * log(sigma));
-
 # ╔═╡ abfa0326-121a-66f0-c13a-837576c72881
 begin
 	rng = Xoshiro(1234)
@@ -225,7 +220,6 @@ end
 # ╟─a217cd9b-c520-74b2-7f6b-a8a287ba3775
 # ╠═7a4e7a43-af7b-7299-f1fe-07e978e118e5
 # ╠═f8adbb33-c26a-f306-41ec-2a2ed0228e3c
-# ╠═05be2235-eca8-61f2-99cf-666b90c9a25e
 # ╠═abfa0326-121a-66f0-c13a-837576c72881
 # ╟─61cf8d68-7f2b-f507-4233-ee0c4383560b
 # ╠═fcfdc202-5df1-f09c-6cb5-4341ed354109

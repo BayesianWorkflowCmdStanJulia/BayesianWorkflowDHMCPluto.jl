@@ -33,24 +33,6 @@ md"""
 Worked versions of exercises 12.1 (logistic regressions where HMC fails), 12.4 (a reciprocal regression), 12.5 and 12.6 (checking Monte Carlo standard errors against an exact posterior) and 12.7 (a measurement error model). Exercises 12.2, 12.3 and 12.8-12.10 are in the next notebook. The Stan programs of the CmdStan notebook are translated to DynamicHMC.jl models; the Stan programs are run in the comparison section at the end.
 """
 
-# ╔═╡ b8231608-7e57-4962-9fc3-1e619fdaab63
-# Helper, candidate for the support package.
-# Convergence summary of a DynamicHMC result for some variables: R-hat, bulk and tail ESS,
-# and the numbers of divergent transitions and of transitions that hit the maximum tree
-# depth (10, DynamicHMC's default as Stan's), as the CmdStan notebook's `diagnostics(fit, vars)`.
-function diagnostics(r, vars)
-	A = draws_array(r)
-	ts = reduce(vcat, [c.tree_statistics for c in r.chains])
-	ndiv = count(t -> DynamicHMC.is_divergent(t.termination), ts)
-	nmax = count(t -> t.termination == DynamicHMC.REACHED_MAX_DEPTH, ts)
-	DataFrame(map(vars) do v
-		x = A[:, :, findfirst(==(v), r.names)]
-		(variable = v, mean = mean(x), sd = std(vec(x)), q5 = quantile(vec(x), 0.05), q95 = quantile(vec(x), 0.95),
-		 rhat = rhat(x), ess_bulk = ess_bulk(x), ess_tail = ess_tail(x),
-		 divergent = ndiv, treedepth_hits = nmax)
-	end)
-end;
-
 # ╔═╡ 0bb61a39-5386-4c55-9aec-db656789fbe6
 md" ### Exercise 12.1: logistic regression with ``x_i = i``."
 
@@ -329,9 +311,6 @@ model {
 
 # ╔═╡ 488676ba-7e3e-45d4-aed1-8b15ba2d9071
 begin
-	# The sum of the normal(mu, sigma) log densities of the elements of y, without the constant
-	# (with `dot`: ReverseDiff differentiates it far faster than `sum(abs2, ...)`)
-	normal_lpdf_sum(y, mu, sigma::Real) = (r = y .- mu; -dot(r, r) / (2 * sigma^2) - length(y) * log(sigma))
 	struct MeasErr
 		x_star::Vector{Float64}
 		y::Vector{Float64}
@@ -630,7 +609,6 @@ end
 # ╟─589d1f60-7827-4aac-a0c8-9a294c53d07c
 # ╠═c7420cde-3c44-423a-a568-54bb2f854799
 # ╟─215b5e7f-ad4e-4df5-b28b-dac8d94b7d83
-# ╠═b8231608-7e57-4962-9fc3-1e619fdaab63
 # ╟─0bb61a39-5386-4c55-9aec-db656789fbe6
 # ╟─84780611-9f3c-4ef8-b4ff-a6354a93f3a1
 # ╠═a6d3938f-5696-49de-91e3-3785b3abb16c

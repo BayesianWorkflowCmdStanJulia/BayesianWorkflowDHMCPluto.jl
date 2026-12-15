@@ -165,19 +165,6 @@ begin
 	t_bias = as((theta = asℝ, bias = asℝ, sigma = asℝ₊))
 end;
 
-# ╔═╡ f088dac1-f984-429c-a709-ac483c0c88a0
-# Helper, candidate for the support package: mean, sd and 5%, 50%, 95% quantiles of
-# the draws of the parameters `pars` (`:b` selects `b.1`, `b.2`, …), the columns of
-# CmdStan's summary that the CmdStan notebooks show with `fit_summary`.
-function post_summary(post::DataFrame, pars)
-	cols = filter(n -> any(p -> n == string(p) || startswith(n, string(p) * "."), pars), names(post))
-	DataFrame(:name => cols,
-		:Mean => [mean(post[!, c]) for c in cols], :StdDev => [std(post[!, c]) for c in cols],
-		Symbol("5%") => [quantile(post[!, c], 0.05) for c in cols],
-		Symbol("50%") => [quantile(post[!, c], 0.5) for c in cols],
-		Symbol("95%") => [quantile(post[!, c], 0.95) for c in cols])
-end;
-
 # ╔═╡ e5263a6c-147e-4e1f-9e44-012bebf2147d
 summ(post, pars) = post_summary(post, pars)[:, [:name, :Mean, :StdDev, Symbol("5%"), Symbol("95%")]];
 
@@ -415,7 +402,6 @@ end
 # ╟─3a90a1cb-e7b8-4928-a745-f16a2e3b2797
 # ╟─aef79096-16b5-4bb9-8fcb-27b7ad588559
 # ╠═493e4a06-a286-4bfd-9461-c17d7c945290
-# ╠═f088dac1-f984-429c-a709-ac483c0c88a0
 # ╠═e5263a6c-147e-4e1f-9e44-012bebf2147d
 # ╠═9b9db44a-f9d4-4f21-b39c-3068998b7772
 # ╠═e4c02302-20e9-4b6b-b7fb-aee3569955d4

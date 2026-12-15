@@ -94,46 +94,11 @@ function curve_grid(title, xlab, xvar, ys, curves, labels; guess = 0.0, ndraws =
 end;
 
 # ╔═╡ 0ca5126a-cda2-5487-a373-b2a4a5ad16db
-md" ##### Helpers, candidates for the support package."
-
-# ╔═╡ e7bf7875-a8e6-2bb3-e8a5-af1095fc1b50
-# Helper, candidate for the support package
-begin
-	"""
-	    guessing_lpmf(y, eta)
-
-	Stan's `bernoulli_lpmf(y | 0.25 + 0.75 * inv_logit(eta))`, written on the scale of
-	`eta` so that it stays finite where `logistic(eta)` rounds to 0 or 1.
-	"""
-	guessing_lpmf(y::Integer, η) = y == 1 ? log(0.25 + 0.75 * logistic(η)) : log(0.75) - log1pexp(η)
-
-	"""
-	    add_affine!(post, name, raw, n; offset = 0.0, multiplier = 1.0)
-
-	Stan's `vector<offset = mu, multiplier = sigma>[n] x`: adds the columns `x.1`, …, `x.n`,
-	`x = offset + multiplier * x_raw`, to the draws `post`. `offset` and `multiplier` are
-	numbers or the names of columns of `post`.
-	"""
-	function add_affine!(post, name, raw, n; offset = 0.0, multiplier = 1.0)
-		col(v) = v isa AbstractString ? post[!, v] : v
-		for i in 1:n
-			post[!, "$name.$i"] = col(offset) .+ col(multiplier) .* post[!, "$raw.$i"]
-		end
-		post
-	end
-
-	"""
-	    divergences(r::DHMCResult)
-
-	The number of divergent transitions of all chains.
-	"""
-	divergences(r::DHMCResult) = count(ts -> DynamicHMC.is_divergent(ts.termination),
-		reduce(vcat, [c.tree_statistics for c in r.chains]))
-end;
+md" ##### Helpers from the support package."
 
 # ╔═╡ cc3d42bb-09d3-04d4-9fac-369ea40d4622
 md"
-Stan's `vector<offset=mu, multiplier=sigma>[K] a` (used from the multilevel model on) samples ``a`` on the unconstrained scale ``a^{\text{raw}} = (a - \mu)/\sigma``. The DynamicHMC models below do the same explicitly: they sample `a_raw` with a normal(0, 1) prior, which is ``a \sim \text{normal}(\mu, \sigma)`` plus the log Jacobian of ``a = \mu + \sigma a^{\text{raw}}``, and `add_affine!` adds ``a`` to the draws, with Stan's names `a.1`, `a.2`, ….
+Stan's `vector<offset=mu, multiplier=sigma>[K] a` (used from the multilevel model on) samples ``a`` on the unconstrained scale ``a^{\text{raw}} = (a - \mu)/\sigma``. The DynamicHMC models below do the same explicitly: they sample `a_raw` with a normal(0, 1) prior, which is ``a \sim \text{normal}(\mu, \sigma)`` plus the log Jacobian of ``a = \mu + \sigma a^{\text{raw}}``, and `add_affine!` adds ``a`` to the draws, with Stan's names `a.1`, `a.2`, …. `guessing_lpmf` (the guessing model's log probability) and `divergences` also come with the support package.
 "
 
 # ╔═╡ 9abcfa84-2032-f745-0074-3a189722ccc7
@@ -395,7 +360,7 @@ model {
   y ~ bernoulli(0.25 + 0.75*inv_logit(a + b*x_adj));
 }
 ```
-###### The DynamicHMC translation, with `guessing_lpmf` (defined above) for the Bernoulli log probability:
+###### The DynamicHMC translation, with `guessing_lpmf` (of the support package) for the Bernoulli log probability:
 """
 
 # ╔═╡ 98db7340-2ae6-ef18-bb8e-e614aafc5b9d
@@ -1523,7 +1488,6 @@ end
 # ╠═c709de34-3439-c842-72e8-673146a22005
 # ╠═4bfa67d6-99b2-f690-5662-5f3b0c6246c7
 # ╟─0ca5126a-cda2-5487-a373-b2a4a5ad16db
-# ╠═e7bf7875-a8e6-2bb3-e8a5-af1095fc1b50
 # ╟─cc3d42bb-09d3-04d4-9fac-369ea40d4622
 # ╟─9abcfa84-2032-f745-0074-3a189722ccc7
 # ╟─52ddc1d6-dd81-b67f-9658-76d01fa03fbd

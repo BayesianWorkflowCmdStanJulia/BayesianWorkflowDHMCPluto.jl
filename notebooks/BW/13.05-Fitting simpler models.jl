@@ -35,16 +35,6 @@ Section 13.5 of the book has no code; this notebook illustrates some of its simp
 The CmdStan notebook fits the four variants with Stan (`delta = 0.95`); here each is a DynamicHMC.jl run of the translation below, with the same target acceptance rate. The Stan program runs in the comparison section at the end (set `BWP_STAN=true`).
 """
 
-# ╔═╡ 54aa94c1-55b7-5595-a8c0-6fa418cfff43
-# Helper, candidate for the support package (copied from notebook 04)
-"""
-    divergences(r::DHMCResult)
-
-The number of divergent transitions of all chains.
-"""
-divergences(r::DHMCResult) = count(ts -> DynamicHMC.is_divergent(ts.termination),
-	reduce(vcat, [c.tree_statistics for c in r.chains]))
-
 # ╔═╡ a69c8665-a47a-512b-97b5-973ff1405ca3
 begin
 	kilpis = CSV.read(bw_datadir("kilpisjarvi", "kilpisjarvi-summer-temp.csv"), DataFrame; delim = ';')
@@ -249,7 +239,6 @@ end
 # ╟─e4ae68fc-1758-55e0-9818-2abbde344c29
 # ╠═eb487da9-73cd-5c8f-ba7b-073fa01c82e3
 # ╟─68d68b28-e7f0-59b9-89b7-2b7dc0806238
-# ╠═54aa94c1-55b7-5595-a8c0-6fa418cfff43
 # ╠═a69c8665-a47a-512b-97b5-973ff1405ca3
 # ╟─3032ebd8-2833-5f04-93a4-1d63d5aef1de
 # ╠═2639d082-7ea5-5f64-9a1d-851444116b60

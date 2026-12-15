@@ -64,16 +64,6 @@ standata(d; kw...) = (N = length(d.y), K = size(d.X, 2), X = d.X, y = d.y, loc_a
 # ╔═╡ b036db12-eb23-46d6-bf83-c94a6dbf8255
 r2d2_prior = (mean_R2 = 1 / 3, prec_R2 = 3.0, cons_D2 = 0.5);
 
-# ╔═╡ 7d361c00-4a60-4bf5-a0fc-99c3e6b3f856
-# Helpers, candidates for the support package:
-# the normal log density of a vector without its constant term (as Stan's `~`); `dot(r, r)`
-# keeps the automatic differentiation cheap (as in 12.03), and Stan's student_t_lpdf without
-# its constant term
-begin
-	normal_lpdf_sum(y, mu, sigma::Real) = (r = y .- mu; -dot(r, r) / (2 * sigma^2) - length(y) * log(sigma))
-	student_t_lpdf(x, nu, mu, s) = -(nu + 1) / 2 * log1p(((x - mu) / s)^2 / nu) - log(s)
-end;
-
 # ╔═╡ e1a7bb94-4f6f-4bd6-9a5c-b10c64d1cf1b
 md"""###### The Stan program of the CmdStan notebook (`stan_r2d2`):
 ```stan
@@ -155,9 +145,6 @@ begin
 		post.R2 = v ./ (v .+ post.sigma .^ 2)
 		post
 	end
-	# the number of divergent transitions of all chains (as in 04)
-	divergences(r::DHMCResult) = count(ts -> DynamicHMC.is_divergent(ts.termination),
-		reduce(vcat, [c.tree_statistics for c in r.chains]))
 end;
 
 # ╔═╡ 4a887139-c563-4efc-9a84-a5b80e700bb8
@@ -227,18 +214,6 @@ Figure 28.5: posterior draws of the coefficients of mother's and father's educat
 
 # ╔═╡ 9a611ebe-ba60-45b7-8d7f-22b6c8f2c304
 md" ### 28.4 Model checking."
-
-# ╔═╡ 29237d48-fe59-40f1-9ca8-f3e42ecfea3e
-function pit_ecdf!(ax, pit; difference = false, prob = 0.95)
-	z, lo, hi = pit_ecdf_band(length(pit); prob)
-	F = [mean(pit .<= zi) for zi in z]
-	off = difference ? z : zero(z)
-	band!(ax, z, lo .- off, hi .- off; color = (:grey, 0.3))
-	difference ? hlines!(ax, [0]; color = :black, linestyle = :dash) :
-		lines!(ax, [0, 1], [0, 1]; color = :black, linestyle = :dash)
-	lines!(ax, z, F .- off; color = all(lo .<= F .<= hi) ? :blue : :red, linewidth = 2)
-	all(lo .<= F .<= hi)
-end;
 
 # ╔═╡ 6a735a91-d4eb-4c8c-b41d-f711a4211455
 begin
@@ -355,7 +330,6 @@ end
 # ╠═404879b4-bff7-4257-84d2-5d0f308e559c
 # ╠═90b16a25-32e5-4d18-b785-5bf573f065d9
 # ╠═b036db12-eb23-46d6-bf83-c94a6dbf8255
-# ╠═7d361c00-4a60-4bf5-a0fc-99c3e6b3f856
 # ╟─e1a7bb94-4f6f-4bd6-9a5c-b10c64d1cf1b
 # ╠═d63da476-9844-4e26-9249-8164ddbaa244
 # ╠═282776b3-cda1-491e-9ed8-cbef275028e9
@@ -368,7 +342,6 @@ end
 # ╠═1b923107-9f98-4c41-b755-d9a9a0f1ee01
 # ╟─9ad95bba-3957-467c-a843-5994ac3536b5
 # ╟─9a611ebe-ba60-45b7-8d7f-22b6c8f2c304
-# ╠═29237d48-fe59-40f1-9ca8-f3e42ecfea3e
 # ╠═6a735a91-d4eb-4c8c-b41d-f711a4211455
 # ╠═9172067d-185e-4207-ba1a-af5ff3a33c03
 # ╟─5233cb00-9d04-4fe6-a3ff-c363dd71c940

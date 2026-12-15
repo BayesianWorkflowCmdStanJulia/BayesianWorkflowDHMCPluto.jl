@@ -35,19 +35,6 @@ Worked versions of three exercises from Section 5.11: the joint distribution imp
 The Stan programs of the CmdStan notebook are shown as Stan code, each followed by its DynamicHMC.jl translation. The Stan programs themselves run in the comparison section at the end of the notebook (set `BWP_STAN=true`).
 """
 
-# ╔═╡ 302db482-3ea9-44b2-8aeb-135ac3834aab
-# Helper, candidate for the support package: mean, sd and 5%, 50%, 95% quantiles of
-# the draws of the parameters `pars` (`:b` selects `b.1`, `b.2`, …), the columns of
-# CmdStan's summary that the CmdStan notebooks show with `fit_summary`.
-function post_summary(post::DataFrame, pars)
-	cols = filter(n -> any(p -> n == string(p) || startswith(n, string(p) * "."), pars), names(post))
-	DataFrame(:name => cols,
-		:Mean => [mean(post[!, c]) for c in cols], :StdDev => [std(post[!, c]) for c in cols],
-		Symbol("5%") => [quantile(post[!, c], 0.05) for c in cols],
-		Symbol("50%") => [quantile(post[!, c], 0.5) for c in cols],
-		Symbol("95%") => [quantile(post[!, c], 0.95) for c in cols])
-end;
-
 # ╔═╡ 32bc1bc3-8772-40e5-b2e3-fccecd8d269a
 md" ### Exercise 5.2: two conditional-looking statements."
 
@@ -422,7 +409,6 @@ end
 # ╟─0a74dd34-0f77-4e39-9409-83ad8e481e5d
 # ╠═9e93624f-65c2-41e4-99aa-77b6103e933f
 # ╟─56055bb9-9213-4162-90cd-1c833f2fb241
-# ╠═302db482-3ea9-44b2-8aeb-135ac3834aab
 # ╟─32bc1bc3-8772-40e5-b2e3-fccecd8d269a
 # ╟─afbf2877-3904-47c6-add8-5c688b1c2ef3
 # ╠═bab3fedf-7e37-4d66-9ea3-84cc64028502

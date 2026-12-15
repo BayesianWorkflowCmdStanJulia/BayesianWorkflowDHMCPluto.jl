@@ -102,18 +102,6 @@ begin
 	t_expdecay = as((a = asℝ, b = asℝ, c = asℝ₊, sigma = asℝ₊))
 end;
 
-# ╔═╡ f7c82639-15c2-4c5f-b3d1-80671cdf3304
-# Helper, copied from 04-Introduction to workflow
-begin
-	"""
-	    divergences(r::DHMCResult)
-
-	The number of divergent transitions of all chains.
-	"""
-	divergences(r::DHMCResult) = count(ts -> DynamicHMC.is_divergent(ts.termination),
-		reduce(vcat, [c.tree_statistics for c in r.chains]))
-end;
-
 # ╔═╡ 7661e715-c7d8-4e58-b1ad-60a48e46a6b5
 begin
 	function exp_fit(a, b, c; seed = 112)
@@ -336,15 +324,6 @@ if compare_stan
 	vcat([r.comparison for r in res_exp]...)
 end
 
-# ╔═╡ bb671e16-d14d-4bde-9db9-dcbc21804a7b
-# Helper, candidate for the support package: compare a function `g` of the draws
-# of both posteriors (here the Cauchy CDF), when the parameter itself has no mean.
-function compare_transformed(res, post, g; name = "u", from = "theta")
-	p1 = DataFrame(name => g.(post[!, from]))
-	p2 = DataFrame(name => g.(posterior_df(res.fit)[!, from]))
-	merge(res, (comparison = insertcols!(compare_posteriors(p1, p2), 1, :model => res.timing.model),))
-end;
-
 # ╔═╡ fe1e0a1c-9f79-48e0-9f32-a27d048cd68b
 if compare_stan
 	res_cauchy = compare_transformed(
@@ -385,7 +364,6 @@ end
 # ╟─2e042a17-9311-4ac7-b55e-9fcf3f0158c2
 # ╟─d9c922c5-9b11-45d4-b116-c7afff19f9af
 # ╠═11f703d1-9cad-49da-8597-9857b9ed99a0
-# ╠═f7c82639-15c2-4c5f-b3d1-80671cdf3304
 # ╠═7661e715-c7d8-4e58-b1ad-60a48e46a6b5
 # ╟─b6608894-4272-4533-a671-ab08f11ebb26
 # ╟─12199d20-51e6-4b03-97ed-16adfb7eb30e
@@ -411,7 +389,6 @@ end
 # ╠═e2b24131-854c-4187-8718-eaeafb9c1582
 # ╠═f4f8083e-ccc7-4515-b7dc-fd54be2a9e4e
 # ╠═8c01a9aa-b0d2-4b17-943a-955f88f3c049
-# ╠═bb671e16-d14d-4bde-9db9-dcbc21804a7b
 # ╠═fe1e0a1c-9f79-48e0-9f32-a27d048cd68b
 # ╠═c319e160-5d7c-4123-9d13-88003cbf05d0
 # ╟─0d896384-8d34-4bd0-b08a-7721d5a0e9e0

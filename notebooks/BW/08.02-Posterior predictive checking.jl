@@ -35,19 +35,6 @@ Section 8.2 of the book, following `misc/chapter_08/section_08_02` (`simple_ppc.
 The Stan programs of the CmdStan notebook are shown as Stan code, each followed by its DynamicHMC.jl translation. Their `generated quantities` (the replications `y_rep` and the pointwise `log_lik`) are computed in Julia from the draws, with a seeded random number generator. The Stan programs themselves run in the comparison section at the end of the notebook (set `BWP_STAN=true`).
 """
 
-# ╔═╡ b2722b3d-63e5-4b00-af2f-0a0fbed40971
-# Helper, candidate for the support package: mean, sd and 5%, 50%, 95% quantiles of
-# the draws of the parameters `pars` (`:b` selects `b.1`, `b.2`, …), the columns of
-# CmdStan's summary that the CmdStan notebooks show with `fit_summary`.
-function post_summary(post::DataFrame, pars)
-	cols = filter(n -> any(p -> n == string(p) || startswith(n, string(p) * "."), pars), names(post))
-	DataFrame(:name => cols,
-		:Mean => [mean(post[!, c]) for c in cols], :StdDev => [std(post[!, c]) for c in cols],
-		Symbol("5%") => [quantile(post[!, c], 0.05) for c in cols],
-		Symbol("50%") => [quantile(post[!, c], 0.5) for c in cols],
-		Symbol("95%") => [quantile(post[!, c], 0.95) for c in cols])
-end;
-
 # ╔═╡ b5986773-1ef4-4ed5-af6d-fbf258cf12cc
 md" ### Figure 8.5: four simple checks."
 
@@ -272,18 +259,6 @@ end
 md"
 The PIT of observation ``i`` is the share of replications at most ``y_i``. If the predictive distributions are calibrated, the PIT values are close to uniform. The grey area is a simultaneous 95% band for the ECDF of uniform values (Säilynoja, Bürkner and Vehtari 2022); the book shows the POT-uniformity test (Tesso and Vehtari 2026) instead, which is not implemented here. The line is blue when it stays inside the band.
 "
-
-# ╔═╡ 75350c64-049b-45e1-99ca-554609bc7ea6
-function pit_ecdf!(ax, pit; difference = false, prob = 0.95)
-	z, lo, hi = pit_ecdf_band(length(pit); prob)
-	F = [mean(pit .<= zi) for zi in z]
-	off = difference ? z : zero(z)
-	band!(ax, z, lo .- off, hi .- off; color = (:grey, 0.3))
-	difference ? hlines!(ax, [0]; color = :black, linestyle = :dash) :
-		lines!(ax, [0, 1], [0, 1]; color = :black, linestyle = :dash)
-	lines!(ax, z, F .- off; color = all(lo .<= F .<= hi) ? :blue : :red, linewidth = 2)
-	all(lo .<= F .<= hi)
-end;
 
 # ╔═╡ b06aef6a-e6ee-45f8-ae92-baf2edf6f244
 begin
@@ -607,7 +582,6 @@ end
 # ╟─f5ad459e-2d32-4a4b-bee0-5f87582647eb
 # ╠═e0222210-51bf-4f1e-b58e-34958fefddf9
 # ╟─1fdb87ff-7a78-48c3-afed-3f595184dec5
-# ╠═b2722b3d-63e5-4b00-af2f-0a0fbed40971
 # ╟─b5986773-1ef4-4ed5-af6d-fbf258cf12cc
 # ╟─b45bddcf-6419-4742-8b18-3ac36c498c3b
 # ╠═206cc12c-77ce-49cd-aa71-9acf1c923afa
@@ -627,7 +601,6 @@ end
 # ╠═cfa3a7ca-0639-4155-ad91-029ca69b93a5
 # ╠═d8dbd9fa-7304-40af-b0ef-9d6cbe026a57
 # ╟─1fbc9c3d-351f-4e93-a068-56913b150494
-# ╠═75350c64-049b-45e1-99ca-554609bc7ea6
 # ╠═b06aef6a-e6ee-45f8-ae92-baf2edf6f244
 # ╠═769a4d71-daf2-4ceb-bccf-225f169c19bf
 # ╠═90618592-60ed-4daf-b86c-e09e283d8d3d

@@ -366,22 +366,6 @@ function bspline_basis(x, knots; degree = 3)
 	B
 end;
 
-# ╔═╡ 66ca03f8-31bc-432f-926a-0984ded1f583
-# Helper, candidate for the support package
-"""
-    post_means(post, t)
-
-The posterior means of the columns of `post` as a NamedTuple of the shape of
-transformation `t` (scalars and vectors only), e.g. as `init` for `dhmc_sample`.
-"""
-function post_means(post::DataFrame, t)
-	template = TransformVariables.transform(t, zeros(TransformVariables.dimension(t)))
-	vals = map(keys(template), values(template)) do k, v
-		v isa Real ? mean(post[!, string(k)]) : [mean(post[!, "$k.$i"]) for i in eachindex(v)]
-	end
-	NamedTuple{keys(template)}(vals)
-end;
-
 # ╔═╡ df7e07c1-0da1-492c-b902-3f80686a143f
 md"""###### The Stan model of the CmdStan notebook (`stan_roaches`), one program for the four models:
 ```stan
@@ -748,7 +732,6 @@ end
 # ╟─c2e2eb14-63ec-407d-9e54-3fdb7c022837
 # ╠═c1eb7d2a-fa2b-4e94-b82b-b0c50f18a488
 # ╠═c6fce86f-b6bc-4d22-9b57-fbb0dc2b8122
-# ╠═66ca03f8-31bc-432f-926a-0984ded1f583
 # ╟─df7e07c1-0da1-492c-b902-3f80686a143f
 # ╠═adf229f1-47ca-41d5-904f-74dd26dc0647
 # ╠═39894f74-6ab4-4e46-b2f1-a4c126ec0bb6

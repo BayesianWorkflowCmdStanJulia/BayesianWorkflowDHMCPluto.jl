@@ -64,16 +64,6 @@ standata(d; kw...) = (N = length(d.y), K = size(d.X, 2), X = d.X, y = d.y, loc_a
 # ╔═╡ 2faa9386-15c3-4ccb-a430-a5b0dce769b7
 r2d2_prior = (mean_R2 = 1 / 3, prec_R2 = 3.0, cons_D2 = 0.5);
 
-# ╔═╡ bae8aa86-bfca-4a76-98e8-7b8b75d95d62
-# Helpers, candidates for the support package:
-# the normal log density of a vector without its constant term (as Stan's `~`); `dot(r, r)`
-# keeps the automatic differentiation cheap (as in 12.03), and Stan's student_t_lpdf without
-# its constant term
-begin
-	normal_lpdf_sum(y, mu, sigma::Real) = (r = y .- mu; -dot(r, r) / (2 * sigma^2) - length(y) * log(sigma))
-	student_t_lpdf(x, nu, mu, s) = -(nu + 1) / 2 * log1p(((x - mu) / s)^2 / nu) - log(s)
-end;
-
 # ╔═╡ f76c6b55-eb0b-4d83-bd5e-36a2c9daada6
 md"""###### The Stan program of the CmdStan notebook (`stan_r2d2`):
 ```stan
@@ -155,9 +145,6 @@ begin
 		post.R2 = v ./ (v .+ post.sigma .^ 2)
 		post
 	end
-	# the number of divergent transitions of all chains (as in 04)
-	divergences(r::DHMCResult) = count(ts -> DynamicHMC.is_divergent(ts.termination),
-		reduce(vcat, [c.tree_statistics for c in r.chains]))
 end;
 
 # ╔═╡ 80ef3fb2-85f9-48bb-9e20-b34cb1c68edf
@@ -515,7 +502,6 @@ end
 # ╠═fe575459-9f1c-4cf8-9ba1-64c64119a43d
 # ╠═020bed4d-d96c-4f43-a83c-acb3adcae55f
 # ╠═2faa9386-15c3-4ccb-a430-a5b0dce769b7
-# ╠═bae8aa86-bfca-4a76-98e8-7b8b75d95d62
 # ╟─f76c6b55-eb0b-4d83-bd5e-36a2c9daada6
 # ╠═7c0c3cee-23dc-4588-a398-4f6ae845dd68
 # ╠═0e177015-b3f2-4972-9f1d-3b203cff7853

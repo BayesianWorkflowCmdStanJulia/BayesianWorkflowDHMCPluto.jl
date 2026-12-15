@@ -85,12 +85,6 @@ md"""
 
 # ╔═╡ ad668bcc-1071-4be1-8941-b26373a75746
 begin
-	student_t_lpdf(y, nu, mu, sigma) = -(nu + 1) / 2 * log1p(((y - mu) / sigma)^2 / nu) - log(sigma)
-	function normal_interval_lpdf(lo, hi, mu, sigma)
-		x1, x2 = (lo - mu) / sigma, (hi - mu) / sigma
-		l1, l2 = x1 > 0 ? (logccdf(Normal(), x1), logccdf(Normal(), x2)) : (logcdf(Normal(), x2), logcdf(Normal(), x1))
-		l1 + log1mexp(l2 - l1)
-	end
 	function wc_post(r; b = nothing)
 		post = posterior_df(r)
 		bs = isnothing(b) ? post.b : fill(b, nrow(post))

@@ -33,59 +33,6 @@ md"""
 Section 12.3 of the book: simple examples of common computational failures, how the diagnostics reveal them, and how to fix them. The data are simulated here, as the book does not give them. Each Stan program of the CmdStan notebook is translated to a DynamicHMC.jl model and fitted with the same data; where Stan fails, the notes say how DynamicHMC behaves on the same model. The Stan programs are run in the comparison section at the end. Stan's pedantic warnings (stanc's `--warn-pedantic`) have no DynamicHMC counterpart; they are shown there as well.
 """
 
-# ╔═╡ 8f71d6de-0bdc-4b12-a1d2-ceab1a5981f0
-# Helper, candidate for the support package.
-# Convergence summary of a DynamicHMC result for some variables: R-hat, bulk and tail ESS,
-# and the numbers of divergent transitions and of transitions that hit the maximum tree
-# depth (10, DynamicHMC's default as Stan's), as the CmdStan notebook's `diagnostics(fit, vars)`.
-function diagnostics(r, vars)
-	A = draws_array(r)
-	ts = reduce(vcat, [c.tree_statistics for c in r.chains])
-	ndiv = count(t -> DynamicHMC.is_divergent(t.termination), ts)
-	nmax = count(t -> t.termination == DynamicHMC.REACHED_MAX_DEPTH, ts)
-	DataFrame(map(vars) do v
-		x = A[:, :, findfirst(==(v), r.names)]
-		(variable = v, mean = mean(x), sd = std(vec(x)), q5 = quantile(vec(x), 0.05), q95 = quantile(vec(x), 0.95),
-		 rhat = rhat(x), ess_bulk = ess_bulk(x), ess_tail = ess_tail(x),
-		 divergent = ndiv, treedepth_hits = nmax)
-	end)
-end;
-
-# ╔═╡ 75640509-4205-4322-810b-bf4c9d861956
-# Helper, candidate for the support package.
-# Whether each draw (chains stacked, as in `posterior_df(r)`) ended with a divergence.
-divergent_draws(r) = reduce(vcat, [[DynamicHMC.is_divergent(t.termination) for t in c.tree_statistics] for c in r.chains]);
-
-# ╔═╡ f852c097-9d88-4390-9db7-d752bce7a20b
-# Helper, candidate for the support package.
-# Stan's default initialization for DynamicHMC: each chain starts at a point drawn uniformly
-# from (-radius, radius) on the unconstrained scale, redrawn (up to 100 times) while the log
-# density is not finite there. `dhmc_sample` itself does not redraw: a starting point with
-# zero density stops it with "Starting point has non-finite density".
-# One chain is run from each starting point; a chain that stops with an error is left out
-# of the result `r`, and its error message is kept in `failed` (chain => message).
-function dhmc_sample_stan_inits(model, t; rng = Random.default_rng(), nchains = 4, radius = 2.0, kwargs...)
-	ℓ = TransformedLogDensity(t, model)
-	n = TransformVariables.dimension(t)
-	draw() = radius .* (2 .* rand(rng, n) .- 1)
-	runs = map(1:nchains) do c
-		q = draw()
-		for _ in 1:100
-			isfinite(LogDensityProblems.logdensity(ℓ, q)) && break
-			q = draw()
-		end
-		try
-			dhmc_sample(model, t; nchains = 1, rng, init = TransformVariables.transform(t, q), kwargs...)
-		catch e
-			c => first(split(sprint(showerror, e), "\n"))
-		end
-	end
-	ok = filter(x -> !(x isa Pair), runs)
-	r = BayesianWorkflowDHMCPlutoSupport.DHMCResult(t, ok[1].names, reduce(vcat, [x.chains for x in ok]),
-		reduce(vcat, [x.elapsed for x in ok]))
-	(; r, failed = filter(x -> x isa Pair, runs))
-end;
-
 # ╔═╡ a50d553a-7ebe-4a24-b118-b91eeb06fe2b
 md" ### Improper posterior: logistic regression with separation."
 
@@ -406,7 +353,7 @@ end
 
 # ╔═╡ c664b082-0273-4e96-b16a-25d317ddb13a
 md"
-The scale of the ``t_4`` model is fixed at 1 here (the book's summary lists only ``\mu``); with a free scale the posterior puts ``\mu`` between the clusters with a large scale instead. The book reports for ``\pm 5``: ``\hat{R}`` 1.7, bulk-ESS 6, tail-ESS 163. Each chain lands in one mode; with 4 chains and equal chances, all four land in the same mode with probability ``2 \cdot 0.5^4 = 12.5\%``, and the multimodality would be missed. The chains here start as Stan's do, at a random point in (-2, 2) (`dhmc_sample_stan_inits` above). The posterior means per chain:
+The scale of the ``t_4`` model is fixed at 1 here (the book's summary lists only ``\mu``); with a free scale the posterior puts ``\mu`` between the clusters with a large scale instead. The book reports for ``\pm 5``: ``\hat{R}`` 1.7, bulk-ESS 6, tail-ESS 163. Each chain lands in one mode; with 4 chains and equal chances, all four land in the same mode with probability ``2 \cdot 0.5^4 = 12.5\%``, and the multimodality would be missed. The chains here start as Stan's do, at a random point in (-2, 2) (`dhmc_sample_stan_inits` of the support package). The posterior means per chain:
 "
 
 # ╔═╡ 460815cd-8c37-44cc-a2b1-405c9de1fda6
@@ -623,9 +570,6 @@ model {
 
 # ╔═╡ ccc50ad6-f983-46e3-8df2-2a7a807c2517
 begin
-	# The sum of the normal(mu, sigma) log densities of the elements of y, without the constant
-	# (with `dot`: ReverseDiff differentiates it far faster than `sum(abs2, ...)`)
-	normal_lpdf_sum(y, mu, sigma::Real) = (r = y .- mu; -dot(r, r) / (2 * sigma^2) - length(y) * log(sigma))
 	struct HierCentered
 		x::Vector{Int}
 		y::Vector{Float64}
@@ -1201,9 +1145,6 @@ end
 # ╟─9440fb3f-939a-426f-befa-fce6865aef82
 # ╠═2cd63e68-c996-46e8-99e2-3b008ec54997
 # ╟─0a90c060-a792-43ff-8bfd-2e67db636129
-# ╠═8f71d6de-0bdc-4b12-a1d2-ceab1a5981f0
-# ╠═75640509-4205-4322-810b-bf4c9d861956
-# ╠═f852c097-9d88-4390-9db7-d752bce7a20b
 # ╟─a50d553a-7ebe-4a24-b118-b91eeb06fe2b
 # ╠═3f8c844f-0fb3-42b5-a986-3c6fd906ffa1
 # ╟─d9d2e19d-78a8-4c70-a083-f8c0ecb1532d

@@ -45,24 +45,6 @@ begin
 	(mean_movie_1 = mean(y_1), mean_movie_2 = mean(y_2), N = length(y))
 end
 
-# ╔═╡ bc4b5c9e-0df2-cced-cb75-443cc51f84f6
-# Helper, candidate for the support package: mean, sd and 5%, 50%, 95% quantiles of
-# the draws of the parameters `pars` (`:b` selects `b.1`, `b.2`, …), the columns of
-# CmdStan's summary that the CmdStan notebooks show with `fit_summary`.
-function post_summary(post::DataFrame, pars)
-	cols = filter(n -> any(p -> n == string(p) || startswith(n, string(p) * "."), pars), names(post))
-	DataFrame(:name => cols,
-		:Mean => [mean(post[!, c]) for c in cols], :StdDev => [std(post[!, c]) for c in cols],
-		Symbol("5%") => [quantile(post[!, c], 0.05) for c in cols],
-		Symbol("50%") => [quantile(post[!, c], 0.5) for c in cols],
-		Symbol("95%") => [quantile(post[!, c], 0.95) for c in cols])
-end;
-
-# ╔═╡ 712b59f2-82cb-aa3a-a6fa-b8c5b438b384
-# Helper (as in notebook 12.03): the normal log density of a vector, up to a constant
-# (as Stan's `~` statement); `dot(r, r)` keeps the automatic differentiation cheap.
-normal_lpdf_sum(y, mu, sigma::Real) = (r = y .- mu; -dot(r, r) / (2 * sigma^2) - length(y) * log(sigma));
-
 # ╔═╡ 84c49a14-a031-f344-bcf1-46edea455698
 md"""
 The Stan program as printed in the book; the file `ratings_1.stan` of the book's repository leaves out the ``\text{normal}^+(0, 2.5)`` prior on ``\sigma_y``, which the text includes.
@@ -260,8 +242,6 @@ end
 # ╠═956a6ed4-c255-7c4c-778a-02fd5d80fee9
 # ╟─c4a64b99-1ba2-f6fd-a9b3-bab7b54e978f
 # ╠═43ec0b66-05a1-93eb-3b49-4a05a88a2b1c
-# ╠═bc4b5c9e-0df2-cced-cb75-443cc51f84f6
-# ╠═712b59f2-82cb-aa3a-a6fa-b8c5b438b384
 # ╟─84c49a14-a031-f344-bcf1-46edea455698
 # ╠═eb145687-e7d8-4e1d-c924-8090f892ade6
 # ╠═666be649-2f14-7144-5cc7-7f6ff70379c5

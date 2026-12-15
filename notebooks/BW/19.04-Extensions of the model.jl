@@ -35,45 +35,6 @@ Section 19.5 of the book: multilevel regression and poststratification (MRP) to 
 The Stan program of the CmdStan notebook is translated to DynamicHMC.jl; the Stan program itself runs in the comparison section at the end of the notebook.
 """
 
-# ╔═╡ 3e68cd4d-2115-4a2a-9436-4367bae0a235
-# shortest posterior interval (Liu, Gelman and Zheng 2015), optionally including bounds of the parameter space
-function spin(x; lower = nothing, upper = nothing, conf = 0.95)
-	x = sort(vec(x))
-	lower === nothing || (x = [lower; x])
-	upper === nothing || (x = [x; upper])
-	n = length(x)
-	gap = round(Int, conf * n)
-	width = x[(gap + 1):n] .- x[1:(n - gap)]
-	i = argmin(width)
-	(x[i], x[i + gap])
-end;
-
-# ╔═╡ ad985647-1aeb-4a2c-a441-1c0ba2738b3c
-begin
-	"""
-	    add_affine!(post, name, raw, n; offset = 0.0, multiplier = 1.0)
-
-	Stan's `vector<offset = mu, multiplier = sigma>[n] x`: adds the columns `x.1`, …, `x.n`,
-	`x = offset + multiplier * x_raw`, to the draws `post`. `offset` and `multiplier` are
-	numbers or the names of columns of `post`.
-	"""
-	function add_affine!(post, name, raw, n; offset = 0.0, multiplier = 1.0)
-		col(v) = v isa AbstractString ? post[!, v] : v
-		for i in 1:n
-			post[!, "$name.$i"] = col(offset) .+ col(multiplier) .* post[!, "$raw.$i"]
-		end
-		post
-	end
-
-	"""
-	    divergences(r::DHMCResult)
-
-	The number of divergent transitions of all chains.
-	"""
-	divergences(r::DHMCResult) = count(ts -> DynamicHMC.is_divergent(ts.termination),
-		reduce(vcat, [c.tree_statistics for c in r.chains]))
-end;
-
 # ╔═╡ 25f10028-ba23-4b9a-bf74-4e9f972992bb
 md"
 ``\pi_i = \text{logit}^{-1}(\beta_1 + \beta_2\, \text{male}_i + \beta_3\, x^{\text{zip}}_{\text{zip}[i]} + \alpha^{\text{eth}}_{\text{eth}[i]} + \alpha^{\text{age}}_{\text{age}[i]} + \alpha^{\text{zip}}_{\text{zip}[i]})``, with ``\text{normal}^+(0, 0.5)`` priors on the scales of the varying intercepts, a unit logistic prior on the centered intercept, ``\beta_2 \sim \text{normal}(0, 0.5)`` and ``\beta_3 \sim \text{normal}(0, 0.5 / s_{\text{zip}})``, and the hierarchical specificity and sensitivity model with ``\tau = 0.3``. The population prevalence is ``p_{\text{avg}} = \sum_j N_j \pi_j / \sum_j N_j`` over the ``2 \times 4 \times 4 \times 58`` poststratification cells.
@@ -457,8 +418,6 @@ end
 # ╟─8986c4b5-a657-4673-9b51-a1f0eba5d38b
 # ╠═535ecc5f-1255-4bf7-bcba-b16dbd9e7ef1
 # ╟─56cec4ea-9600-40af-8677-997bacc29fce
-# ╠═3e68cd4d-2115-4a2a-9436-4367bae0a235
-# ╠═ad985647-1aeb-4a2c-a441-1c0ba2738b3c
 # ╟─25f10028-ba23-4b9a-bf74-4e9f972992bb
 # ╟─39da9997-bf78-4d2d-96e3-8a3a6544b22b
 # ╠═9c28c561-568e-4e6e-9d45-c04de5882064

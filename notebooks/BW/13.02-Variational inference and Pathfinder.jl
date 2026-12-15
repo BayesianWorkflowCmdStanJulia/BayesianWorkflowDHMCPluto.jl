@@ -43,104 +43,6 @@ The CmdStan notebook uses CmdStan's `Variational` and `Pathfinder` methods. No J
 The Stan programs are shown as Stan code, each followed by its DynamicHMC.jl translation; they run in the comparison section at the end of the notebook (set `BWP_STAN=true`), where CmdStan's own ADVI and Pathfinder are shown as well.
 """
 
-# ╔═╡ 7ce9e625-51ee-5fd5-9458-2096aefb6a34
-# Helper, candidate for the support package
-begin
-	const FD = BayesianWorkflowDHMCPlutoSupport.ForwardDiff
-
-	"""
-	    unconstrained_logdensity(model, t)
-
-	The log density of `model` on the unconstrained scale of transformation `t`,
-	the log Jacobian included (Stan's `lp__`), as a function of a vector.
-	"""
-	unconstrained_logdensity(model, t) = x -> begin
-		θ, lj = TransformVariables.transform_and_logjac(t, x)
-		model(θ) + lj
-	end
-
-	# draws (columns of X, unconstrained) as a DataFrame of the parameters, Stan's names
-	function draws_df(t, X)
-		θs = [TransformVariables.transform(t, x) for x in eachcol(X)]
-		names = BayesianWorkflowDHMCPlutoSupport.flat_names(first(θs))
-		DataFrame(permutedims(reduce(hcat, BayesianWorkflowDHMCPlutoSupport.flat_values.(θs))), names)
-	end
-
-	"""
-	    advi(model, t; family = :meanfield, draws = 4000, n_mc = 1000, rng)
-
-	ADVI: the normal approximation (on the unconstrained scale of `t`) that maximizes
-	the ELBO, mean-field (`family = :meanfield`, diagonal covariance) or full-rank
-	(`:fullrank`). The ELBO is estimated with `n_mc` fixed standard normal draws and
-	maximized with L-BFGS. Returns `draws` draws of the parameters, with `log_p__`
-	(the log density) and `log_g__` (the approximation's log density), as CmdStan's
-	`Variational`, and the approximation itself as metadata `"q"`.
-	"""
-	function advi(model, t; family = :meanfield, draws = 4000, n_mc = 1000, rng = Random.default_rng())
-		lp = unconstrained_logdensity(model, t)
-		d = TransformVariables.dimension(t)
-		E = randn(rng, d, n_mc)
-		lower = [(i, j) for j in 1:d for i in j:d]
-		function scale(p)
-			family == :meanfield && return Diagonal(exp.(p[d+1:2d]))
-			L = zeros(eltype(p), d, d)
-			for (k, (i, j)) in enumerate(lower)
-				L[i, j] = i == j ? exp(p[d+k]) : p[d+k]
-			end
-			LowerTriangular(L)
-		end
-		function negelbo(p)
-			μ, L = p[1:d], scale(p)
-			v = -(sum(lp(μ .+ L * E[:, s]) for s in 1:n_mc) / n_mc + sum(log, diag(L)))
-			isfinite(v) ? v : oftype(v, Inf)
-		end
-		p0 = zeros(family == :meanfield ? 2d : d + length(lower))
-		res = Optim.optimize(negelbo, (G, p) -> FD.gradient!(G, negelbo, p), p0, Optim.LBFGS())
-		p̂ = Optim.minimizer(res)
-		L = Matrix(scale(p̂))
-		q = MvNormal(p̂[1:d], Symmetric(L * L'))
-		X = rand(rng, q, draws)
-		df = draws_df(t, X)
-		df.log_p__ = [lp(x) for x in eachcol(X)]
-		df.log_g__ = logpdf(q, X)
-		metadata!(df, "q", q)
-	end
-
-	"""
-	    pathfinder(model, t; init, draws = 1000, n_elbo = 200, rng)
-
-	Single-path Pathfinder with exact Hessians: L-BFGS from the unconstrained point
-	`init` towards the mode; at each point of the path with a positive definite
-	negative Hessian the normal approximation there (inverse negative Hessian as
-	covariance) is formed and its ELBO estimated with `n_elbo` draws; the one with the
-	largest ELBO gives `draws` draws, with `lp__` and `lp_approx__` as CmdStan's
-	`Pathfinder`.
-	"""
-	function pathfinder(model, t; init, draws = 1000, n_elbo = 200, rng = Random.default_rng())
-		lp = unconstrained_logdensity(model, t)
-		f(x) = -lp(x)
-		res = Optim.optimize(f, (G, x) -> FD.gradient!(G, f, x), collect(Float64, init), Optim.LBFGS(),
-			Optim.Options(store_trace = true, extended_trace = true))
-		best, best_elbo = nothing, -Inf
-		for tr in Optim.trace(res)
-			x = tr.metadata["x"]
-			H = Symmetric(FD.hessian(f, x))
-			(all(isfinite, H) && isposdef(H)) || continue
-			q = MvNormal(x, inv(H))
-			Z = rand(rng, q, n_elbo)
-			elbo = mean(lp(z) for z in eachcol(Z)) - mean(logpdf(q, Z))
-			if isfinite(elbo) && elbo > best_elbo
-				best, best_elbo = q, elbo
-			end
-		end
-		X = rand(rng, best, draws)
-		df = draws_df(t, X)
-		df.lp__ = [lp(x) for x in eachcol(X)]
-		df.lp_approx__ = logpdf(best, X)
-		df
-	end
-end;
-
 # ╔═╡ 0c021fe2-ea2c-5398-a39f-f44c3888414c
 begin
 	bioassay = CSV.read(bw_datadir("bioassay", "bioassay.csv"), DataFrame)
@@ -484,7 +386,6 @@ end
 # ╟─dcc2be20-be18-51e9-a9a4-3c51de690441
 # ╠═51f6ed6c-6a5b-5a99-b8db-6b0bffae9521
 # ╟─091ac5f4-1a4c-5652-a3b9-d054beda3b42
-# ╠═7ce9e625-51ee-5fd5-9458-2096aefb6a34
 # ╠═0c021fe2-ea2c-5398-a39f-f44c3888414c
 # ╟─830e8f41-afd1-5863-976b-8c4830438d45
 # ╠═86c4a028-1f28-56dc-a299-3d96f8a73c19

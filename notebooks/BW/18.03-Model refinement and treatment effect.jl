@@ -132,7 +132,7 @@ generated quantities {
 # ╔═╡ 29587844-e02f-453b-b11d-937e4d2f6e89
 begin
 	using Distributions: loggamma
-	# Helper, candidate for the support package: Stan's beta_binomial_lpmf(k | n, a, b) without
+	# Stan's beta_binomial_lpmf(k | n, a, b) without
 	# the binomial coefficient log(n choose k), which does not depend on the parameters
 	beta_binomial_kernel(k, n, a, b) =
 		loggamma(k + a) + loggamma(n - k + b) - loggamma(n + a + b) - loggamma(a) - loggamma(b) + loggamma(a + b)
@@ -188,22 +188,6 @@ begin
 	(m::CannabisUse)(θ) = lprior_cu(m, θ) - sum(abs2, θ.z) / 2 + dot(m.d.w, loglik_terms(m, θ))
 end;
 
-# ╔═╡ d5a6084b-c1df-44cd-a68f-67054173fd3e
-# Helper, candidate for the support package (as in notebook 09.04)
-"""
-    post_means(post, t)
-
-The posterior means of the columns of `post` as a NamedTuple of the shape of
-transformation `t` (scalars and vectors only), e.g. as `init` for `dhmc_sample`.
-"""
-function post_means(post::DataFrame, t)
-	template = TransformVariables.transform(t, zeros(TransformVariables.dimension(t)))
-	vals = map(keys(template), values(template)) do k, v
-		v isa Real ? mean(post[!, string(k)]) : [mean(post[!, "$k.$i"]) for i in eachindex(v)]
-	end
-	NamedTuple{keys(template)}(vals)
-end;
-
 # ╔═╡ 1d082505-8232-42af-8cbf-374e7b21ace9
 begin
 	# design matrix of group * week (+ extra columns), with week 0 (or the first week present) as reference
@@ -234,9 +218,6 @@ begin
 		(N = nrow(df), P = size(X, 2), X, y, trials, family, y_real, varying, J = maximum(idx), id = idx,
 		 prior_int_mean, prior_int_sd, prior_b_sd, prior_sd_family, prior_sd_loc, prior_sd_scale, prior_sigma_scale, w)
 	end
-	# the draws as one row per draw, as NamedTuples
-	draws_nt(r) = [TransformVariables.transform(r.transformation, ch.posterior_matrix[:, s])
-		for ch in r.chains for s in axes(ch.posterior_matrix, 2)]
 	# the draws with Stan's eta, lprior and generated quantities b_Intercept, log_lik and y_rep
 	function cu_post(m::CannabisUse, r; rng = Xoshiro(1))
 		d, θs = m.d, draws_nt(r)
@@ -280,15 +261,6 @@ end;
 
 # ╔═╡ d32916d7-6a89-4a72-8b33-38b988605437
 begin
-	# ECDF of PIT values with a 95% simultaneous band for uniformity
-	function pit_ecdf!(ax, pit)
-		z, lo, hi = pit_ecdf_band(length(pit))
-		band!(ax, z, lo, hi; color = (:grey, 0.3))
-		lines!(ax, [0, 1], [0, 1]; color = :grey)
-		e = ecdf(pit)
-		lines!(ax, z, e.(z); color = :black)
-		ax
-	end
 	# randomized LOO-PIT for discrete outcomes (Czado, Gneiting and Held 2009)
 	function loo_pit_discrete(yrep, y, w; rng = Xoshiro(1))
 		map(eachindex(y)) do i
@@ -332,34 +304,6 @@ end;
 
 # ╔═╡ e8907e79-4d5f-4062-8daf-0e44eb2e94c4
 begin
-	# isotonic regression by pool-adjacent-violators, for y sorted by the predictions
-	function pav(y)
-		v, wt = Float64[], Int[]
-		for yi in y
-			push!(v, yi); push!(wt, 1)
-			while length(v) > 1 && v[end - 1] > v[end]
-				w = wt[end - 1] + wt[end]
-				v[end - 1] = (v[end - 1] * wt[end - 1] + v[end] * wt[end]) / w
-				wt[end - 1] = w
-				pop!(v); pop!(wt)
-			end
-		end
-		reduce(vcat, fill.(v, wt))
-	end
-	# CORP reliability diagram (Dimitriadis, Gneiting and Jordan 2021): the PAV-recalibrated
-	# probabilities (red) and a 90% consistency band from resampling under calibration (blue)
-	function reliability_diagram!(ax, p, y; nsim = 1000, rng = Xoshiro(1))
-		o = sortperm(p)
-		ps, ys = p[o], y[o]
-		cal = pav(ys)
-		sims = reduce(hcat, [pav(rand(rng, length(ps)) .< ps) for _ in 1:nsim])
-		band!(ax, ps, [quantile(r, 0.05) for r in eachrow(sims)], [quantile(r, 0.95) for r in eachrow(sims)]; color = (:steelblue, 0.4))
-		lines!(ax, [0, 1], [0, 1]; color = :grey)
-		stairs!(ax, ps, cal; color = :red, step = :post)
-		hist!(ax, ps; bins = 0:0.02:1, normalization = :probability, scale_to = 0.15, offset = -0.2, color = :grey)
-		limits!(ax, -0.02, 1.02, -0.22, 1.02)
-		ax
-	end
 	# LOO predictive probability of y > th
 	loo_prob(post, w, th, n) = min.(vec(sum(w .* (draws_of(post, "y_rep", n) .> th); dims = 1)), 1)
 end;
@@ -716,7 +660,6 @@ end
 # ╟─1d4b7e38-87d2-4042-be9f-35dedb669e98
 # ╟─c26b1f2d-c829-4fce-85f3-a104f6c4b218
 # ╠═29587844-e02f-453b-b11d-937e4d2f6e89
-# ╠═d5a6084b-c1df-44cd-a68f-67054173fd3e
 # ╠═1d082505-8232-42af-8cbf-374e7b21ace9
 # ╠═d32916d7-6a89-4a72-8b33-38b988605437
 # ╠═e8907e79-4d5f-4062-8daf-0e44eb2e94c4

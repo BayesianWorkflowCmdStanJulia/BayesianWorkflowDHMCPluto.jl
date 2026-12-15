@@ -69,45 +69,13 @@ begin
 	end
 end;
 
-# ╔═╡ 9cc1dd9e-c8cc-4316-9302-a1cdb19adc68
-begin
-	# isotonic regression by pool-adjacent-violators, for y sorted by the predictions
-	function pav(y)
-		v, wt = Float64[], Int[]
-		for yi in y
-			push!(v, yi); push!(wt, 1)
-			while length(v) > 1 && v[end - 1] > v[end]
-				w = wt[end - 1] + wt[end]
-				v[end - 1] = (v[end - 1] * wt[end - 1] + v[end] * wt[end]) / w
-				wt[end - 1] = w
-				pop!(v); pop!(wt)
-			end
-		end
-		reduce(vcat, fill.(v, wt))
-	end
-	# CORP reliability diagram (Dimitriadis, Gneiting and Jordan 2021): the PAV-recalibrated
-	# probabilities (red) and a 90% consistency band from resampling under calibration (blue)
-	function reliability_diagram!(ax, p, y; nsim = 1000, rng = Xoshiro(1))
-		o = sortperm(p)
-		ps, ys = p[o], y[o]
-		cal = pav(ys)
-		sims = reduce(hcat, [pav(rand(rng, length(ps)) .< ps) for _ in 1:nsim])
-		band!(ax, ps, [quantile(r, 0.05) for r in eachrow(sims)], [quantile(r, 0.95) for r in eachrow(sims)]; color = (:steelblue, 0.4))
-		lines!(ax, [0, 1], [0, 1]; color = :grey)
-		stairs!(ax, ps, cal; color = :red, step = :post)
-		hist!(ax, ps; bins = 0:0.02:1, normalization = :probability, scale_to = 0.15, offset = -0.2, color = :grey)
-		limits!(ax, -0.02, 1.02, -0.22, 1.02)
-		ax
-	end
-end;
-
 # ╔═╡ e0c0ddda-6652-4ff0-91a8-4165cc1e3451
 md"
 ###### The DynamicHMC models share the data of the Stan programs, including their `transformed data`, in a `DogsData` struct, and `dogs_post` computes Stan's generated quantities `p`, `log_lik` and `y_rep` from the draws (see notebook 21.01).
 "
 
 # ╔═╡ f59ff3a6-74df-451b-a299-440e10fa986e
-# Helper, candidate for the support package: the dogs data and models of chapter 21
+# the dogs data and models of chapter 21
 begin
 	# The data of the Stan programs and their transformed data: the numbers of previous
 	# shocks (prev_shock) and avoidances (prev_avoid) before each trial, time centered
@@ -134,11 +102,7 @@ begin
 	DogsData(data::NamedTuple) = DogsData(data.y, data.T_obs)
 	# the trials in the likelihood
 	obs_trials(d::DogsData) = 2:d.T_obs
-	# sum of Bernoulli log probabilities of the outcomes Y, from the linear predictor (logit p)
-	# or from log p; log(-expm1(x)) is log(1 - exp(x)), accurate for x close to 0
-	bernoulli_logit_sum(Y, eta) = sum(Y .* eta .- log1pexp.(eta))
-	log1m_exp(x) = log(-expm1(x))
-	bernoulli_log_sum(Y, lp) = sum(Y .* lp .+ (1 .- Y) .* log1m_exp.(lp))
+	# sums of Bernoulli log probabilities: bernoulli_logit_sum and bernoulli_log_sum of the support package
 	# Stan's student_t_lpdf(x | 3, 0, s)
 	student_t3_lpdf(x, s) = logpdf(TDist(3), x / s) - log(s)
 	# simulate the dogs of the logarithmic model trial by trial, given each dog's a and b
@@ -710,7 +674,6 @@ end
 # ╟─1a4196aa-8189-4a24-bbf4-eec3ed0be9e1
 # ╠═5db136e5-bcd5-4d2e-85ff-55bb6fe96f6d
 # ╠═82e0d764-26b6-46d6-896c-b09da1e554ef
-# ╠═9cc1dd9e-c8cc-4316-9302-a1cdb19adc68
 # ╟─e0c0ddda-6652-4ff0-91a8-4165cc1e3451
 # ╠═f59ff3a6-74df-451b-a299-440e10fa986e
 # ╠═d8ae3121-bd4a-4642-8999-10dfeff26126

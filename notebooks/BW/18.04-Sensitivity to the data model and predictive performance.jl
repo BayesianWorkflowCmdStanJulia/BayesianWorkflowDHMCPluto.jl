@@ -132,7 +132,7 @@ generated quantities {
 # ╔═╡ 00f899ba-5398-40b3-9cf9-ae8ada6263b8
 begin
 	using Distributions: loggamma
-	# Helper, candidate for the support package: Stan's beta_binomial_lpmf(k | n, a, b) without
+	# Stan's beta_binomial_lpmf(k | n, a, b) without
 	# the binomial coefficient log(n choose k), which does not depend on the parameters
 	beta_binomial_kernel(k, n, a, b) =
 		loggamma(k + a) + loggamma(n - k + b) - loggamma(n + a + b) - loggamma(a) - loggamma(b) + loggamma(a + b)
@@ -188,22 +188,6 @@ begin
 	(m::CannabisUse)(θ) = lprior_cu(m, θ) - sum(abs2, θ.z) / 2 + dot(m.d.w, loglik_terms(m, θ))
 end;
 
-# ╔═╡ 3e50167a-b886-42cd-a755-909a1658eb4e
-# Helper, candidate for the support package (as in notebook 09.04)
-"""
-    post_means(post, t)
-
-The posterior means of the columns of `post` as a NamedTuple of the shape of
-transformation `t` (scalars and vectors only), e.g. as `init` for `dhmc_sample`.
-"""
-function post_means(post::DataFrame, t)
-	template = TransformVariables.transform(t, zeros(TransformVariables.dimension(t)))
-	vals = map(keys(template), values(template)) do k, v
-		v isa Real ? mean(post[!, string(k)]) : [mean(post[!, "$k.$i"]) for i in eachindex(v)]
-	end
-	NamedTuple{keys(template)}(vals)
-end;
-
 # ╔═╡ 55da99c2-0397-456c-bc8e-21ce834f98a9
 begin
 	# design matrix of group * week (+ extra columns), with week 0 (or the first week present) as reference
@@ -234,9 +218,6 @@ begin
 		(N = nrow(df), P = size(X, 2), X, y, trials, family, y_real, varying, J = maximum(idx), id = idx,
 		 prior_int_mean, prior_int_sd, prior_b_sd, prior_sd_family, prior_sd_loc, prior_sd_scale, prior_sigma_scale, w)
 	end
-	# the draws as one row per draw, as NamedTuples
-	draws_nt(r) = [TransformVariables.transform(r.transformation, ch.posterior_matrix[:, s])
-		for ch in r.chains for s in axes(ch.posterior_matrix, 2)]
 	# the draws with Stan's eta, lprior and generated quantities b_Intercept, log_lik and y_rep
 	function cu_post(m::CannabisUse, r; rng = Xoshiro(1))
 		d, θs = m.d, draws_nt(r)
@@ -280,15 +261,6 @@ end;
 
 # ╔═╡ cc5daf6d-3c86-4309-8979-eb1a905d3cf5
 begin
-	# ECDF of PIT values with a 95% simultaneous band for uniformity
-	function pit_ecdf!(ax, pit)
-		z, lo, hi = pit_ecdf_band(length(pit))
-		band!(ax, z, lo, hi; color = (:grey, 0.3))
-		lines!(ax, [0, 1], [0, 1]; color = :grey)
-		e = ecdf(pit)
-		lines!(ax, z, e.(z); color = :black)
-		ax
-	end
 	# randomized LOO-PIT for discrete outcomes (Czado, Gneiting and Held 2009)
 	function loo_pit_discrete(yrep, y, w; rng = Xoshiro(1))
 		map(eachindex(y)) do i
@@ -650,7 +622,6 @@ end
 # ╟─a560e763-5525-484f-b718-cac92ea31bd3
 # ╟─b75effac-3702-4e8e-a1c2-90b65f4a9e29
 # ╠═00f899ba-5398-40b3-9cf9-ae8ada6263b8
-# ╠═3e50167a-b886-42cd-a755-909a1658eb4e
 # ╠═55da99c2-0397-456c-bc8e-21ce834f98a9
 # ╠═cc5daf6d-3c86-4309-8979-eb1a905d3cf5
 # ╠═d7560fd7-99a0-438e-828b-f7ed388f5351

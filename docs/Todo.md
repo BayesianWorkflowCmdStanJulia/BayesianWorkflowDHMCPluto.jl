@@ -150,7 +150,7 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 05.06: with y = 0 and a flat prior on logit(theta) the posterior is improper; DynamicHMC stops in warmup ("Position vector has non-finite elements"), and the notebook shows the error. `positive_ordered[2]` is written as s1 > 0 plus a positive increment (Jacobian 1); `corr_matrix` with `lkj_corr` becomes `CorrCholeskyFactor(K)` with the LKJ density of the Cholesky factor.
 * 05.10: the 20 bias-model fits of Figure 5.13 are not compared one by one; the program is compared at ybar = 2 and 10.
 * 05.11: the rounding model computes log Pr(y ± 0.05) through the upper tail for values above mu; with two `logcdf` calls a starting point far from the data gave -Inf.
-* Candidate helpers for the support package, now defined in the notebooks: `post_summary(post, pars)` (mean, sd and 5/50/95% quantiles, as CmdStan's `fit_summary`), a positive-ordered transformation and the LKJ density of a Cholesky factor.
+* Helpers: `post_summary` is in the support package; the positive-ordered transformation and the LKJ density of a Cholesky factor (one notebook each) stay in the notebooks.
 
 ### Chapter 6: Using simulation
 
@@ -159,7 +159,7 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 06.02: Stan's `optimize` is replaced by `dhmc_quap` (the mode without Jacobian, the maximum likelihood estimate); the comparison section shows Stan's `optimize` next to it.
 * 06.05: the mixed observation model needs an explicit starting point (at DynamicHMC's random start the probability of a rounding interval underflows to 0). It and the log-scale Latin square model are compared with 4 × 5000 draws on both sides; with the notebook's short runs Monte Carlo error gave |z| up to 0.17. The 101 fits of exercise 6.4 are kept.
 * The deviations of the CmdStan notebooks for this chapter (06.04: sd 5 against the text's 10, the missing minus sign) apply unchanged.
-* Candidate helper for the support package: `summary_90(post, pars)` (06.02), the same as `post_summary` of chapter 5.
+* Helpers: `summary_90` (06.02 only, `post_summary` without the median) stays in the notebook.
 
 ### Chapter 4: Introduction to workflow
 
@@ -168,7 +168,7 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * Deviation: on the simulated exams with 100 students and with sigma_gamma = 1 the IRT posterior has a second mode (one item's discrimination negative, its difficulty flipped). With `init = 0.1`, one of the four Stan chains lands in it; the DynamicHMC chains start at 0 and stay in the main mode, hence |z| up to 0.56. A DynamicHMC run with random starting values per chain finds both modes too. The notebook shows the means per chain. The CmdStan notebook does not mention this mode.
 * `init = 0.1` becomes one common start at 0 (`dhmc_sample` takes one `init`); `offset`/`multiplier` become explicit standard-normal raw parameters, with the constrained values added to the draws under Stan's names. The hierarchical likelihoods are vectorized and use ReverseDiff (the multilevel fit takes about 5 s instead of 93 s).
 * The flat-prior fits of items G and T (all students correct) fail in DynamicHMC too ("Position vector has non-finite elements"); the notebook shows the error.
-* Candidate helpers for the support package: `guessing_lpmf(y, eta)`, `add_affine!(post, name, raw, n; offset, multiplier)` and `divergences(r)`.
+* Helpers: `guessing_lpmf`, `add_affine!` and `divergences` are in the support package.
 * Fixed here, still in the CmdStan notebook: the `variable` column of the `sim_truth` interval table (`string.(keys(nt))` gives a tuple).
 
 ### Chapter 7: Prediction, generalization, and causal inference
@@ -190,7 +190,7 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 08.03: the binomial model does not reach |z| < 0.1: its mu is weakly identified apart from the mean of the person effects, with bulk ESS about 70-130 with DynamicHMC (R-hat up to 1.09) and 160-180 with Stan, so mu (and the person effects, which shift the other way) differ by Monte Carlo error; over three seeds the means overlap (DynamicHMC 0.44-0.49, Stan 0.46-0.48). The notebook shows the ESS and R-hat. The beta-binomial model uses `BetaBinomial(...; check_args = false)` (ForwardDiff warmup otherwise threw an argument error).
 * 08.06: three fits (gamma, normal_mu and y1 = 1000) use 4000 draws per chain in both samplers (1000 in the CmdStan notebook); with 1000 draws Monte Carlo error gave |z| 0.10-0.13.
 * The replications (`y_rep`, `T_rep`, the 8 schools) are drawn in Julia with seeded random numbers, so they are not Stan's draws.
-* Candidate helpers for the support package: `post_summary`, and `pit_ecdf!` and `randomized_pit` (from the CmdStan notebooks).
+* Helpers: `post_summary` and `pit_ecdf!` are in the support package; `randomized_pit` (08.03 only) stays in the notebook.
 
 ### Chapter 13: Approximate algorithms and approximate models
 
@@ -200,7 +200,7 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 13.05 and 13.08: the centered funnel models are not sampled reliably by either sampler (13.05 sigma0 R-hat 1.07, ESS 56; Stan 403 divergences in the every-third-year fit), hence |z| 0.53 and 0.25; 13.05 adds a non-centered reference fit. With DynamicHMC the ESS of mu1 does not double when sigma0 is fixed (1150 against 1320), and the text says so.
 * 13.09 runs about 9 minutes with the Stan comparison (the MRP fits use ReverseDiff). DynamicHMC's warmup needs at least 20 middle steps, so its shortest warmup has 100 steps.
 * Exercise 13.2: 1072 observations of 250 children (book 1075 and 254), as with CmdStan.
-* Candidate helpers for the support package: `advi`, `pathfinder`, `unconstrained_logdensity`, `draws_df`, `normal_lpdf` for ReverseDiff models, and a per-chain `init` for `dhmc_sample` (to start chains from Pathfinder draws).
+* Helpers: `advi`, `pathfinder`, `unconstrained_logdensity` and `draws_df` are in the support package, and `dhmc_sample_inits` starts one chain from each initial value. The scalar `normal_lpdf` one-liners stay in the notebooks (13.08/13.09 keep the constant, 23.03 does not).
 
 ### Chapter 11: Fitting statistical models
 
@@ -208,7 +208,7 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 11.04: the centered 8 schools model has 145 divergent transitions with DynamicHMC (Stan 105); agreement with Stan does not mean either sampler explores the funnel. The 80% separate-chain coverage is about 0.79-0.80 for both models in this run, so it does not separate them.
 * 11.08: the Cauchy has no mean, so the direct model is compared on u = F(theta) and the tan version on phi. Sampled directly, DynamicHMC underexplores the Cauchy tails (q05/q95 about ∓5 and q99 14.6, exact ∓6.31 and 31.8); the tan parameterization gives -5.7, 6.8 and 27.8.
 * 11.09: NUTS needs tree depth 8 for almost every draw of the 164-parameter Gaussian process; ForwardDiff and ReverseDiff are 40-90 times slower than a hand-written gradient (checked against ForwardDiff to about 5e-9), which the notebook uses via `ad = :manual`. `BLAS.set_num_threads(1)` is set. Pathfinder is replaced by a Laplace approximation on the unconstrained scale, which converges to a joint mode with a very short length scale (rho 0.12 against 2.3 from MCMC). The notebook takes about 6.5 minutes with the Stan comparison.
-* Candidate helpers for the support package: `compare_transformed(res, post, g)`, `dhmc_laplace(model, t; ad, ndraws, rng)`, `treedepth_hits(r)`.
+* Helpers: `compare_transformed` and `dhmc_laplace` are in the support package; `diagnostics(r, vars)` there also counts the maximum tree depth hits (`treedepth_hits` of 11.08 stays).
 
 ### Chapter 12: Computational problems
 
@@ -217,7 +217,7 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 12.04: the project has no ODE package; the Lotka-Volterra model uses a fixed-step RK4 solver written in the notebook (20 steps per year), and agrees with Stan's rk45 for N = 8 and N = 20. An ODE package (OrdinaryDiffEq) could replace it.
 * `normal_lpdf_sum` uses `dot(r, r)` in place of `sum(abs2, r)`: about 10 times faster under ReverseDiff.
 * 12.07 runs 747 s with the Stan comparison (the failing sum-of-exponentials fits and the wide-prior runs dominate); each Stan program is compiled once and relabeled.
-* Candidate helpers for the support package: `diagnostics(r, vars)`, `divergent_draws(r)`, `dhmc_sample_stan_inits` (Stan-like initial values, redraws non-finite starts, catches failing chains), `normal_lpdf_sum` (dot version), `relabel(res, label)`.
+* Helpers: `diagnostics`, `divergent_draws`, `dhmc_sample_stan_inits` and `normal_lpdf_sum` are in the support package; `relabel` (12.07 only) stays in the notebook.
 
 ### Chapter 15: Statistical modeling as software development
 
@@ -241,7 +241,7 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 09.03, the sleep M2/M2t models of 09.04 and all 09.07 models use 2000 draws per chain (CmdStan 1000): the intercept and the mean of the varying intercepts are strongly correlated (bulk ESS about 500), and with 1000 draws |z| reached 0.13-0.22.
 * 09.08: the project has no ODE package; the pharmacokinetic ODEs are solved in closed form (`pk_amounts`, agrees with a fine RK4 solution to about 12 digits). DynamicHMC takes 0.2 s against 17-29 s of Stan chain time.
 * 09.04 failed three times under `runtests.jl` on the heavily loaded machine without a Julia error (probably killed from outside), then passed (464 s); it runs alone without problems. `runtests.jl` keeps no log for such failures.
-* Candidate helpers for the support package: `post_means(post, t)` (posterior means as `init`), `fit_loo` and `reloo` (LOO with exact refits).
+* Helpers: `post_means` is in the support package; `fit_loo` and `reloo` use the notebook's models and stay there.
 
 ### Chapter 17: Sleep study
 
@@ -262,7 +262,7 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 19.03: 55 fits with 10,000 draws per chain (book 50,000), about 5 minutes; Stan runs for 2 of the 55 settings. At tau = (1, 1) the means of pi differ (\|z\| 0.12) and so do the 95% quantiles (0.095 against 0.216), with many divergences in both; the median and quartiles agree. Divergences grow for tau_delta >= 0.75. No chain is stuck at tau_delta = 0.01 (CmdStan has one).
 * 19.03: the log density is written as scalar loops; the broadcast version allocated about 100 times more and crashed Julia 1.13 twice inside garbage collection.
 * 19.04: the simulated data differ from the book's (R) data; the book reports no numbers for this fit.
-* Candidate helpers for the support package: `spin` (shortest posterior interval), `powerscale_dens`, `halfnormal(s)`.
+* Helpers: `spin`, `powerscale_dens`, `add_affine!` and `divergences` are in the support package; `halfnormal` (19.04 only) stays in the notebook.
 
 ### Chapter 18: Cannabis use
 
@@ -271,7 +271,7 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 18.02 power scaling: every parameter is flagged as a possible prior-data conflict; with CmdStan the last interaction is flagged as prior sensitivity only (its prior shift is 0.27 here). With wider priors only phi stays flagged, as with CmdStan (the book flags nothing).
 * One `CannabisUse` model serves all fits, as one Stan program does; ReverseDiff with a compiled tape and vectorized likelihoods; the beta-binomial is written with `loggamma` (7 times faster gradients than `logpdf(BetaBinomial)`).
 * LOO refits (Pareto k > 0.7) run 2 chains of 500 draws after a shorter warmup, started at the full-data posterior means (CmdStan 4 of 1000).
-* Candidate helpers for the support package: `beta_binomial_logit_lpmf` (loggamma kernel), `draws_nt(r)`.
+* Helpers: `draws_nt`, `post_means`, `pit_ecdf!`, `reliability_diagram!` and `pav` are in the support package; `beta_binomial_kernel` stays with the model in the notebooks.
 
 ### Chapter 14: Simulation-based calibration checking
 
@@ -280,7 +280,7 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * Different outcomes than with CmdStan, each explained in the notebook: 14.03 mean-field ADVI fails only for a (the `advi` of 13.02 is an L-BFGS optimum of the ELBO, without the noise of Stan's stochastic ADVI); 14.06 sigma0 = 5 a passes and the design J = 10, n = 1 passes; 14.07 mu_beta passes with the tighter hyperpriors.
 * The SBC fits run one after another. Running them on Julia threads crashed Julia 1.13.4 now and then (heap corruption found in the GC sweep, with both ReverseDiff and ForwardDiff models, mostly 14.07); `--gcthreads=1` avoided it. Worth reporting upstream.
 * 14.07: a hand-written gradient of the IRT log density (about 8 against 40 microseconds for ReverseDiff, checked against ReverseDiff in the notebook); each SBC fit uses 2 chains of 500 draws after 500 warmup iterations, so the share of fits with R-hat above 1.01 is 72% (CmdStan 90%). The Stan comparison uses 4000 draws per chain on both sides; with 1000 draws \|z\| reached 0.15 in this funnel-shaped posterior.
-* Candidate helpers for the support package: `dhmc_sbc_run` (the `sbc_run` counterpart), and a general hook for hand-written gradients through `dhmc_sample`'s `ad` argument (11.09, 14.07).
+* Helpers: `dhmc_sbc_run`, `guessing_lpmf` and `add_affine!` are in the support package, and `ManualGradient` is the general hook for hand-written gradients (`ad = :manual`); the gradient of the 14.07 model stays in the notebook.
 
 ### Chapter 21: Dogs
 
@@ -288,7 +288,7 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 21.03: the simulated datasets are those of the CmdStan notebook, so the 300-dog results differ from the book's table as with CmdStan (mu (2.35, 1.21), book (2.40, 1.28); rho 0.17, book -0.02); Stan agrees with DynamicHMC within \|z\| 0.07 on the same data. In the 30-dog simulation 30% and 33% of the 50% intervals contain the true values (book about half), as with CmdStan. The \|z\| of 0.101 (sigma_logit_ab.2) is Monte Carlo error (bulk ESS about 1000).
 * 21.02: the 42 leave-future-out fits use 4 chains of 250 draws (CmdStan 1000) and are not repeated with Stan.
 * The hierarchical models (up to 605 parameters) use ReverseDiff with a compiled tape, 6-7 times faster than ForwardDiff. No divergences in any fit.
-* Candidate helpers for the support package: `bernoulli_logit_sum`, `bernoulli_log_sum`, `log1m_exp`, `student_t3_lpdf`, and a general way to add generated-quantity columns to `posterior_df` (`dogs_post`).
+* Helpers: `bernoulli_logit_sum` and `bernoulli_log_sum` are in the support package (`log1m_exp` is `log1mexp`), as is `reliability_diagram!`; `student_t3_lpdf` and the dogs data and generated quantities stay in the notebooks.
 
 ### Chapter 23: World Cup
 
@@ -296,7 +296,7 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 23.03: Stan's `integrate_1d` in the sqrt models is replaced by the closed form Phi((s(u) - mu)/sigma) - Phi((s(l) - mu)/sigma), s the signed square root; it agrees with Stan's log_lik to 2e-13, and takes 6.6 s of sampling against Stan's 286 s of chain time.
 * 23.03: the Poisson difference (Skellam) log probability is written out with `besseli`; Distributions' `Skellam` failed its argument check when `exp` underflowed during warmup. The bivariate Poisson model is the slowest DynamicHMC fit (77 s, Stan 43 s).
 * 23.02: the latent z with per-game bounds is z = dif - 0.5 + u, u in (0, 1), as Stan's transform.
-* Candidate helpers for the support package: `normal_interval_lpdf(lo, hi, mu, sigma)`, `poisson_difference_lpmf(k, log_l1, log_l2)`, `student_t_lpdf`.
+* Helpers: `normal_interval_lpdf` and `student_t_lpdf` are in the support package; `poisson_difference_lpmf` (23.03 only) stays in the notebook.
 
 ### Chapter 24: Roaches
 
@@ -305,7 +305,7 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 24.02 K-fold: NB -4.6 (7.7) and -1.6 (7.1), book -0.7 (7.3) and -0.6 (7.1), CmdStan -4.8 and -1.7 (as with CmdStan).
 * The project has no quadrature package: Stan's `integrate_1d` is replaced by adaptive Gauss-Hermite quadrature (30 nodes, centred at the mode), which agrees with brute-force integration to about 1e-7 and never fails, so no draws are dropped in K-fold (Stan dropped a few).
 * 24.02: the varying-intercept model (266 parameters) uses ReverseDiff with a compiled tape and a dense metric; with the diagonal metric the ESS was only 200-400. 4 chains of 1000 draws (Stan 4 of 4000 thinned by 4). The notebook takes about 7 minutes, about 11 under load, mostly K-fold.
-* Candidate helpers for the support package: `gauss_hermite` and `log_lik_integrated` (an `integrate_1d` stand-in), `kfold` and `reloo` for weighted models, `pit_discrete`, `rootogram!`, `reliability_diagram!` with `pav`.
+* Helpers: `gauss_hermite`, `post_means`, `pit_discrete`, `pit_ecdf!`, `rootogram!`, `reliability_diagram!` and `pav` are in the support package. The PIT ECDF plots now use the package's difference plot (grey band, blue/red ECDF) instead of the notebook's steel-blue band. `log_lik_integrated` (the integrand), `kfold` and `reloo` use the roach models and stay in the notebooks.
 
 ### Chapter 22: Cats
 
@@ -320,7 +320,7 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * Stan's `integrate_1d` becomes Gauss-Legendre quadrature with 64 nodes over the window where the log integrand is within 40 of its maximum; it agrees with Stan's log_lik.
 * Model 8 uses 2000 draws per chain in both samplers (with 1000, sigma_epsilon reached \|z\| 0.17, ESS about 600). Residuals that are constant over the draws are left out of the comparison.
 * Run directly with `include`, 25.02 crashed Julia 1.13 in a parallel GC thread 3 times out of 4, also with allocation-free log densities; under the test runner and collect.jl it ran every time. The same GC crash showed up in 12.06, 14.07 and 19.03.
-* Candidate helpers for the support package: `optim_init` (Pathfinder stand-in), `gauss_legendre` with a windowed `integrate_1d` stand-in, `add_draws!`.
+* Helpers: `optim_init`, `gauss_legendre` and `post_means` are in the support package; `log_lik_epsilon` (the integrand) and `add_draws!` (25.02 only) stay in the notebook.
 
 ### Chapter 28: Student grades
 
@@ -337,7 +337,7 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * Pathfinder is replaced by 40 L-BFGS runs from uniform(-2, 2) starts (`optim_runs`), with all chains (DynamicHMC and Stan) starting at the best optimum; 19 of 40 runs reach the main mode in 30.01, 22 in 30.02 (book: Pathfinder fails in 10 and 29 of 40). Pathfinder's Pareto k is replaced by PSIS with a Laplace proposal (0.34, CmdStan Pathfinder 0.70).
 * 30.01 reads the observations from the saved q_obs.csv (Stan's random numbers cannot be reproduced in Julia); the default-init run is computed in the notebook, keeping the warmup draws for Figure 30.1.
 * 30.02 uses a dense metric (tree depth 4-5 against about 7 with the diagonal metric).
-* Candidate helpers for the support package: `optim_runs`, `laplace_pareto_k`, and a `dhmc_sample` option that keeps the warmup draws.
+* Helpers: `optim_runs`, `laplace_pareto_k` and `diagnostics` are in the support package. Open: a `dhmc_sample` option that keeps the warmup draws.
 
 ### Chapter 29: No vehicles in the park
 
@@ -347,7 +347,7 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 29.02: the short 200+200 runs cannot reach \|z\| < 0.1 (largest 0.26): in model 1 a and the item intercepts are not identified separately, in model 2 sigma_item and z_item mix poorly (ESS about 60, Stan 28). That is the book's diagnosis, not a translation error.
 * `sum_to_zero_vector` is a Helmert basis with O(K) map and adjoint. The log density and gradient are hand-written (`ad = :manual`, about 0.85 ms per gradient for 51,953 observations and about 2,440 parameters, checked against ForwardDiff). Warmup starts from a diagonal metric from the Hessian at a conditional mode: with DynamicHMC's unit-metric start the first stage ran at tree depth 10.
 * Both notebooks run 11-17 minutes with the Stan comparison on the loaded machine, about half of it in Stan; without Stan 29.02 takes about 5 minutes. The final 29.03 run costs 3.4 times the short run (book +50%), since DynamicHMC's default warmup has 900 iterations.
-* Candidate helpers for the support package: `sum_to_zero` and its adjoint, the `ad = :manual` hook (11.09, 27.01, 29.02), an initial-metric option for `dhmc_sample`, `summary_park` (a CmdStan-style summary with bulk and tail ESS).
+* Helpers: `sum_to_zero`, `sum_to_zero_adjoint` and `ManualGradient` (the `ad = :manual` hook) are in the support package; `summary_park` (chapter 29 only) stays in the notebooks. Open: an initial-metric option for `dhmc_sample`.
 
 ### Chapter 31: Mixture of a Poisson and a logistic regression
 
@@ -356,7 +356,7 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 31.01: the first mixture program (the book's buggy one) and the fixed `log_mix` program are bimodal, so the comparison of means depends on how the chains split between the modes (\|z\| up to 0.22).
 * 31.02: as with CmdStan and unlike the book, the merged-intercept model passes with 10 simulations and fails only with 100.
 * 31.03: beta[1] narrowly fails SBC with 500 simulations (gamma 0.0020, threshold 0.0025), where the book says it passes neatly; CmdStan's `sbc_run` on the same 500 datasets gives 0.0026 and the same mean rank (53.0), so the cause is the datasets, not the sampler. The 200-simulation run uses 4 chains of 250 draws (only divergences and the Fano factor matter there); 29 fits are divergent (CmdStan 45). The first combined test run failed once on 31.03 without a log; it passed alone afterwards (300 s).
-* Candidate helpers for the support package: a `derived(post, data)` form for `dhmc_sbc_run` (now worked around with `with_data`), `add_log_lik!`.
+* Helpers: `dhmc_sbc_run` and `bernoulli_logit_sum` are in the support package. Open: a `derived(post, data)` form for `dhmc_sbc_run` (worked around with `with_data`); `add_log_lik!` (31.02 only) stays in the notebook.
 
 ### Chapter 26: Sharks
 
@@ -366,7 +366,7 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 26.04: the varying-intercept model (175 parameters) uses a trackwise ForwardDiff gradient (about 1 ms against 8 ms for ForwardDiff over all parameters, equal to 1e-12).
 * The covariate and varying-intercept models start at the relabeled means of the basic DynamicHMC fit; Stan gets the same inits.
 * Run times with the Stan comparison are 13-20 minutes for 26.01, 26.03 and 26.04 (the DynamicHMC parts 5, 5 and 8 minutes; the rest is Stan, 10-chain fits in 26.01).
-* Candidate helpers for the support package: `stan_init`, `dhmc_sample_inits` (one chain per initial value, merged into one `DHMCResult`), `lp_draws`, `dhmc_sample_gradient` (NUTS on any LogDensityProblems object with its own gradient), the trackwise-gradient pattern.
+* Helpers: `stan_init`, `dhmc_sample_inits`, `lp_draws` and `dhmc_sample_gradient` are in the support package; the trackwise gradient is model-specific and stays in 26.04.
 
 ### Chapter 27: Births
 
@@ -377,4 +377,4 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 27.03: models 5, 8t and 8rhs use 2 chains; 8t and 8rhs start from the last draws of model 8, because 8t chains got stuck in a corner. The LOO comparison puts 8 RHS ahead of 8t by 8.0 (4.8), CmdStan the other way round by 12.5 (3.9): with these runs the difference is not reliable.
 * 27.04 runs 2 chains of 300 warmup and 300 draws with delta 0.95, started at the model-8 mode (CmdStan 4 chains of 500 and 1000).
 * Run times: 27.03 about 14 minutes with the Stan comparison and 13.5 without, 27.04 10-15 minutes.
-* Candidate helpers for the support package: the HSGP basis functions (`PHI`, `PHI_periodic`, `diagSPD_EQ`, `diagSPD_periodic`), the `ad = :manual` adapter, `short_mcmc` (single-chain runs merged into one `DHMCResult`), the Helmert sum-to-zero transform with its gradient.
+* Helpers: `PHI`, `PHI_periodic`, `diagSPD_EQ` and `ManualGradient` (the `ad = :manual` adapter) are in the support package, and `short_mcmc` is now a wrapper of `dhmc_sample_inits`. `diagSPD_periodic` stays in the notebooks: it uses their log Bessel function with derivatives, which the hand-written gradient needs.

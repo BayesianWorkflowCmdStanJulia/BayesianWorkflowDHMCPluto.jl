@@ -20,7 +20,6 @@ begin
 
 	# L-BFGS for the initial values (in place of Stan's Pathfinder)
 	using Optim
-	const FD = BayesianWorkflowDHMCPlutoSupport.ForwardDiff
 end
 
 # ╔═╡ fe12ad92-07a0-47f4-81e3-0a4a1366c350
@@ -90,41 +89,6 @@ begin
 		residuals!(Axis(f[1, 2]; title = "Residuals from fitted model", xlabel = "Distance from hole (feet)", ylabel = "y/n - fitted E(y/n)"), post)
 		f
 	end
-end;
-
-# ╔═╡ f6602900-aa15-44f0-a7fe-a7657f1d96a7
-# Helper, candidate for the support package (in place of Stan's Pathfinder for initial values):
-# L-BFGS on the unconstrained scale, with the log Jacobian of `t` (the target of Pathfinder and of
-# Stan's lp__), from `starts` random starting points uniform on (-2, 2), as Stan's default inits, or
-# from `init`. Returns the optimum with the highest log density, on the scale of the parameters.
-function optim_init(model, t; starts = 10, init = nothing, rng = Xoshiro(1))
-	function f(x)
-		θ, logjac = TransformVariables.transform_and_logjac(t, x)
-		v = model(θ) + logjac
-		isfinite(v) ? -v : oftype(v, Inf)
-	end
-	g!(G, x) = FD.gradient!(G, f, x)
-	x0s = isnothing(init) ? [4 .* rand(rng, TransformVariables.dimension(t)) .- 2 for _ in 1:starts] :
-		[collect(Float64, TransformVariables.inverse(t, init))]
-	fits = [Optim.optimize(f, g!, x0, Optim.LBFGS(), Optim.Options(iterations = 2000)) for x0 in x0s]
-	best = fits[argmin(Optim.minimum.(fits))]
-	TransformVariables.transform(t, Optim.minimizer(best))
-end;
-
-# ╔═╡ 4ce9e3d5-8513-4935-947f-30fcb403afe3
-# Helper, candidate for the support package
-"""
-    post_means(post, t)
-
-The posterior means of the columns of `post` as a NamedTuple of the shape of
-transformation `t` (scalars and vectors only), e.g. as `init` for `dhmc_sample`.
-"""
-function post_means(post::DataFrame, t)
-	template = TransformVariables.transform(t, zeros(TransformVariables.dimension(t)))
-	vals = map(keys(template), values(template)) do k, v
-		v isa Real ? mean(post[!, string(k)]) : [mean(post[!, "$k.$i"]) for i in eachindex(v)]
-	end
-	NamedTuple{keys(template)}(vals)
 end;
 
 # ╔═╡ cc1fc18e-4cdc-4819-81f9-f7483e011f2f
@@ -484,15 +448,11 @@ begin
 end;
 
 # ╔═╡ 99ecc2dd-ec27-4686-8ea7-797efabbced2
-# Helper, candidate for the support package: Stan's integrate_1d for golf_log_lik.stan.
+# Stan's integrate_1d for golf_log_lik.stan.
 # log ∫₀¹ exponential(z | 1/σ_ϵ) binomial(y | n, p (1 - z)) dz by Gauss-Legendre quadrature
 # (64 nodes) over the interval where the log integrand is within 40 of its maximum. The log
 # integrand is concave in z, so its mode and the ends of the interval are found by bisection.
 begin
-	function gauss_legendre(n)
-		E = eigen(SymTridiagonal(zeros(n), [k / sqrt(4k^2 - 1) for k in 1:n-1]))   # Golub-Welsch
-		E.values, 2 .* E.vectors[1, :] .^ 2
-	end
 	gl_nodes = gauss_legendre(64)
 	function log_lik_epsilon(y, n, p, sigma_epsilon; gl = gl_nodes, drop = 40.0)
 		c = logpdf(Binomial(n, 0.5), y) - n * log(0.5) - log(sigma_epsilon)   # log binomial coefficient
@@ -1405,8 +1365,6 @@ end
 # ╟─4bb9cab9-43be-43d9-8bd8-3ed87b848662
 # ╠═d653e3f7-2c1a-434d-afe3-bcd40806e864
 # ╠═f9abbffc-79d3-44bc-b9fa-da968385d77e
-# ╠═f6602900-aa15-44f0-a7fe-a7657f1d96a7
-# ╠═4ce9e3d5-8513-4935-947f-30fcb403afe3
 # ╠═cc1fc18e-4cdc-4819-81f9-f7483e011f2f
 # ╟─6a2714e9-304c-4923-9837-09290f7089be
 # ╠═5ca1cb3a-67a8-4f80-b41d-f198857b4de1

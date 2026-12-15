@@ -36,34 +36,6 @@ Worked versions of exercise 9.2 (the 8 schools with school-level predictors) and
 # ╔═╡ 675b668d-0abf-4846-a8b9-0d13805a0d99
 lse(x) = (m = maximum(x); m + log(sum(exp.(x .- m))));
 
-# ╔═╡ d1aeea02-71c3-4620-b23a-9013fcb4aa5c
-# Helpers, candidates for the support package
-begin
-	"""
-	    post_summary(post, pars)
-
-	Mean, sd and the 5%, 50% and 95% quantiles of the columns of `post` for `pars`
-	(a name also selects its elements: `:theta` selects `theta.1`, `theta.2`, …),
-	as the columns of CmdStan.jl's `fit_summary`.
-	"""
-	function post_summary(post::DataFrame, pars)
-		cols = filter(n -> any(p -> n == string(p) || startswith(n, string(p) * "."), pars), names(post))
-		DataFrame(:name => cols,
-			:Mean => [mean(post[!, c]) for c in cols], :StdDev => [std(post[!, c]) for c in cols],
-			Symbol("5%") => [quantile(post[!, c], 0.05) for c in cols],
-			Symbol("50%") => [quantile(post[!, c], 0.5) for c in cols],
-			Symbol("95%") => [quantile(post[!, c], 0.95) for c in cols])
-	end
-
-	"""
-	    divergences(r::DHMCResult)
-
-	The number of divergent transitions of all chains.
-	"""
-	divergences(r::DHMCResult) = count(ts -> DynamicHMC.is_divergent(ts.termination),
-		reduce(vcat, [c.tree_statistics for c in r.chains]))
-end;
-
 # ╔═╡ 3e89923f-fb31-485f-ac2a-0fe0bd073180
 md" ### Exercise 9.2: the 8 schools with predictors."
 
@@ -544,7 +516,6 @@ end
 # ╠═0cb80ffc-f6a7-442c-984f-785db0ab9d11
 # ╟─38822acb-ae1b-4118-96ac-939423ffaf93
 # ╠═675b668d-0abf-4846-a8b9-0d13805a0d99
-# ╠═d1aeea02-71c3-4620-b23a-9013fcb4aa5c
 # ╟─3e89923f-fb31-485f-ac2a-0fe0bd073180
 # ╟─86e66f82-9fd2-4cbe-89e8-bd398f856448
 # ╠═1eff2df9-d599-40ca-be5c-82b7278168c1

@@ -225,14 +225,10 @@ begin
 end;
 
 # ╔═╡ 98bd7bc5-354f-4b7f-95a4-1cf6d93014a5
-# Helper, candidate for the support package: Stan's integrate_1d for this integrand.
+# Stan's integrate_1d for this integrand.
 # log ∫ normal(z | 0, sd) poisson_log(y | z + eta) dz by adaptive Gauss-Hermite quadrature:
 # 30 nodes, centered at the mode of the (concave) log integrand and scaled by its curvature.
 begin
-	function gauss_hermite(n)
-		E = eigen(SymTridiagonal(zeros(n), [sqrt(k / 2) for k in 1:n-1]))   # Golub-Welsch
-		E.values, sqrt(π) .* E.vectors[1, :] .^ 2
-	end
 	gh_nodes = gauss_hermite(30)
 	function log_lik_integrated(y, sd, eta; gh = gh_nodes)
 		f(z) = -z^2 / (2sd^2) - log(sd) - log(2π) / 2 + poisson_log_lpmf(y, z + eta)
@@ -255,22 +251,6 @@ begin
 		end
 		mx + log(acc) + log(s)
 	end
-end;
-
-# ╔═╡ fa71f2f7-b84d-4f42-ab40-7a413c3baba7
-# Helper, candidate for the support package
-"""
-    post_means(post, t)
-
-The posterior means of the columns of `post` as a NamedTuple of the shape of
-transformation `t` (scalars and vectors only), e.g. as `init` for `dhmc_sample`.
-"""
-function post_means(post::DataFrame, t)
-	template = TransformVariables.transform(t, zeros(TransformVariables.dimension(t)))
-	vals = map(keys(template), values(template)) do k, v
-		v isa Real ? mean(post[!, string(k)]) : [mean(post[!, "$k.$i"]) for i in eachindex(v)]
-	end
-	NamedTuple{keys(template)}(vals)
 end;
 
 # ╔═╡ 293a16ea-606f-45f6-a789-e622fe93a9ec
@@ -360,16 +340,6 @@ end;
 
 # ╔═╡ 4bf3046c-6631-42bd-8dc6-1b882b10754f
 begin
-	# randomized PIT values of discrete observations, with weights (one column per observation)
-	function pit_discrete(yrep, y, W; rng = Xoshiro(1))
-		[sum(W[:, i] .* (yrep[:, i] .< y[i])) + rand(rng) * sum(W[:, i] .* (yrep[:, i] .== y[i])) for i in eachindex(y)]
-	end
-	function pit_ecdf!(ax, pit)
-		z, lo, hi = pit_ecdf_band(length(pit))
-		band!(ax, z, lo .- z, hi .- z; color = (:steelblue, 0.25))
-		lines!(ax, z, [count(<=(zi), pit) / length(pit) for zi in z] .- z; color = :black)
-		ax
-	end
 	uniform_weights(n_draws) = fill(1 / n_draws, n_draws, N)
 	# kernel density estimates of the data and 20 replicated datasets, square root scale on x
 	function dens_overlay!(ax, yrep, y)
@@ -380,23 +350,6 @@ begin
 		d = kde(Float64.(y); boundary = (0, 450))
 		lines!(ax, d.x, d.density; color = :darkblue, linewidth = 2)
 		xlims!(ax, 0, 400)
-		ax
-	end
-	# discrete rootogram: frequencies of each count in the replicates (mean and 95% interval) and in the data
-	function rootogram!(ax, yrep, y; maxy = 400)
-		vals = 0:maxy
-		F = zeros(size(yrep, 1), length(vals))
-		for s in axes(yrep, 1), v in yrep[s, :]
-			v <= maxy && (F[s, v + 1] += 1)
-		end
-		obs = [count(==(v), y) for v in vals]
-		lo = [quantile(c, 0.025) for c in eachcol(F)]
-		hi = [quantile(c, 0.975) for c in eachcol(F)]
-		inside = lo .<= obs .<= hi
-		rangebars!(ax, vals, lo, hi; color = (:steelblue, 0.5))
-		scatter!(ax, vals, vec(mean(F; dims = 1)); color = :steelblue, markersize = 4)
-		keep = obs .> 0
-		scatter!(ax, vals[keep], obs[keep]; color = ifelse.(inside[keep], :black, :red), markersize = 6)
 		ax
 	end
 	# observations and 50% and 90% posterior predictive intervals, square root scale
@@ -419,38 +372,6 @@ begin
 	end
 	# LOO probability of a nonzero count, from (replicated) draws and PSIS weights
 	loo_nonzero(yrep, W) = vec(sum(W .* (yrep .> 0); dims = 1))
-end;
-
-# ╔═╡ 7d5f2a15-a45a-49f7-8e15-4edc458c3502
-begin
-	# isotonic regression by pool-adjacent-violators, for y sorted by the predictions
-	function pav(y)
-		v, wt = Float64[], Int[]
-		for yi in y
-			push!(v, yi); push!(wt, 1)
-			while length(v) > 1 && v[end - 1] > v[end]
-				w = wt[end - 1] + wt[end]
-				v[end - 1] = (v[end - 1] * wt[end - 1] + v[end] * wt[end]) / w
-				wt[end - 1] = w
-				pop!(v); pop!(wt)
-			end
-		end
-		reduce(vcat, fill.(v, wt))
-	end
-	# CORP reliability diagram (Dimitriadis, Gneiting and Jordan 2021): the PAV-recalibrated
-	# probabilities (red) and a 90% consistency band from resampling under calibration (blue)
-	function reliability_diagram!(ax, p, y; nsim = 1000, rng = Xoshiro(1))
-		o = sortperm(p)
-		ps, ys = p[o], y[o]
-		cal = pav(ys)
-		sims = reduce(hcat, [pav(rand(rng, length(ps)) .< ps) for _ in 1:nsim])
-		band!(ax, ps, [quantile(r, 0.05) for r in eachrow(sims)], [quantile(r, 0.95) for r in eachrow(sims)]; color = (:steelblue, 0.4))
-		lines!(ax, [0, 1], [0, 1]; color = :grey)
-		stairs!(ax, ps, cal; color = :red, step = :post)
-		hist!(ax, ps; bins = 0:0.02:1, normalization = :probability, scale_to = 0.15, offset = -0.2, color = :grey)
-		limits!(ax, -0.02, 1.02, -0.22, 1.02)
-		ax
-	end
 end;
 
 # ╔═╡ 32fb5df9-e54b-461a-b3d3-629951d59773
@@ -559,8 +480,8 @@ md" #### Figures 24.8 and 24.9: PIT-ECDF and LOO-PIT-ECDF (randomized for the di
 let f = Figure(; size = (1000, 380))
 	yrep = fit_nb.y_rep
 	W_loo = psis_weights(fit_nb.log_lik)[1]
-	pit_ecdf!(Axis(f[1, 1]; title = "Negative binomial: PIT", xlabel = "PIT", ylabel = "ECDF difference"), pit_discrete(yrep, y, uniform_weights(size(yrep, 1))))
-	pit_ecdf!(Axis(f[1, 2]; title = "Negative binomial: LOO-PIT", xlabel = "LOO-PIT"), pit_discrete(yrep, y, W_loo))
+	pit_ecdf!(Axis(f[1, 1]; title = "Negative binomial: PIT", xlabel = "PIT", ylabel = "ECDF difference"), pit_discrete(yrep, y, uniform_weights(size(yrep, 1))); difference = true)
+	pit_ecdf!(Axis(f[1, 2]; title = "Negative binomial: LOO-PIT", xlabel = "LOO-PIT"), pit_discrete(yrep, y, W_loo); difference = true)
 	f
 end
 
@@ -759,10 +680,8 @@ end
 # ╟─6a275104-e224-49d2-97d9-ab379d29deac
 # ╠═f52174bf-9648-4002-a5e6-915c4b3b6c6d
 # ╠═98bd7bc5-354f-4b7f-95a4-1cf6d93014a5
-# ╠═fa71f2f7-b84d-4f42-ab40-7a413c3baba7
 # ╠═293a16ea-606f-45f6-a789-e622fe93a9ec
 # ╠═4bf3046c-6631-42bd-8dc6-1b882b10754f
-# ╠═7d5f2a15-a45a-49f7-8e15-4edc458c3502
 # ╟─32fb5df9-e54b-461a-b3d3-629951d59773
 # ╠═0035eacc-3303-44dd-8419-3b8776ae70ac
 # ╟─6573ad12-3685-425a-ad46-4a36d883d5e1

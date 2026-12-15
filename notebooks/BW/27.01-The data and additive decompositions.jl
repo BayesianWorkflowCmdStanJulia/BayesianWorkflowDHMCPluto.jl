@@ -243,39 +243,13 @@ md"""
 """
 
 # ╔═╡ 46a9cccc-abdb-5e63-80f2-0c8504f14cf5
-# Helper, candidate for the support package: a log density with a hand-written gradient.
-# f(θ) returns (log density, Dict of d/dθ); t is a NamedTuple transformation of asℝ, asℝ₊,
-# as(Vector, n) and as(Vector, asℝ₊, n) components.
+# the hand-written gradient for `ad = :manual` (`ManualGradient` of the support package)
 begin
 	const LDP = LogDensityProblems
-	function manual_logdensity_and_gradient(f, t, x)
-		all(isfinite, x) || return -Inf, zeros(length(x))
-		θ = TransformVariables.transform(t, x)
-		lp, g = f(θ)
-		G = Float64[]
-		for k in keys(θ)
-			tr = getfield(t, :inner)[k]
-			if tr isa TransformVariables.TVExp || tr isa TransformVariables.ArrayTransformation{<:TransformVariables.TVExp}
-				lp += sum(log, θ[k])                     # log Jacobian of exp
-				append!(G, g[k] .* θ[k] .+ 1)
-			else
-				append!(G, g[k])
-			end
-		end
-		isfinite(lp) || return -Inf, zeros(length(x))
-		lp, G
-	end
-	struct ManualGradient{L, F}
-		ℓ::L
-		f::F
-	end
-	LDP.capabilities(::Type{<:ManualGradient}) = LDP.LogDensityOrder{1}()
-	LDP.dimension(g::ManualGradient) = LDP.dimension(g.ℓ)
-	LDP.logdensity(g::ManualGradient, x) = LDP.logdensity(g.ℓ, x)
-	LDP.logdensity_and_gradient(g::ManualGradient, x) = manual_logdensity_and_gradient(g.f, g.ℓ.transformation, x)
 	BayesianWorkflowDHMCPlutoSupport.ADgradient(::Val{:manual}, ℓ::TransformedLogDensity{<:Any, AdditiveBirths}) =
 		ManualGradient(ℓ, θ -> logpost_grad(ℓ.log_density_function, θ))
 end;
+
 
 # ╔═╡ d1a23f04-60a0-5d66-8f71-62b149e36467
 md" ###### The hand-written gradient against ForwardDiff, at a random point (largest differences of the log density and of the gradient):"

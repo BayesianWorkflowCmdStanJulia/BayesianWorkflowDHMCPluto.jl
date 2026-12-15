@@ -35,66 +35,6 @@ Section 19.3 of the book: the 13 specificity and 3 sensitivity studies may have 
 The Stan program of the CmdStan notebook is translated to DynamicHMC.jl; the Stan program itself runs in the comparison section at the end of the notebook.
 """
 
-# ╔═╡ da8b1fa9-77bb-4f97-bce6-3766c9907fd3
-# shortest posterior interval (Liu, Gelman and Zheng 2015), optionally including bounds of the parameter space
-function spin(x; lower = nothing, upper = nothing, conf = 0.95)
-	x = sort(vec(x))
-	lower === nothing || (x = [lower; x])
-	upper === nothing || (x = [x; upper])
-	n = length(x)
-	gap = round(Int, conf * n)
-	width = x[(gap + 1):n] .- x[1:(n - gap)]
-	i = argmin(width)
-	(x[i], x[i + gap])
-end;
-
-# ╔═╡ e9b0ea40-8c00-4602-90d8-1a525821d1fb
-# posterior densities when the prior (top row) or the likelihood (bottom row) is power scaled by α
-function powerscale_dens(post, vars; alphas = (0.5, 1.0, 2.0), xlims = nothing)
-	f = Figure(; size = (1000, 480))
-	for (r, (comp, lr)) in enumerate([("Prior power-scaling", post.lprior), ("Likelihood power-scaling", post.log_lik)])
-		Label(f[r, 0], comp; rotation = π / 2, tellheight = false)
-		for (c, v) in enumerate(vars)
-			ax = Axis(f[r, c]; title = r == 1 ? v : "")
-			hideydecorations!(ax)
-			for (α, color) in zip(alphas, (:blue, :black, :red))
-				w, k = importance_weights((α - 1) .* lr)
-				d = kde(post[:, v]; weights = Weights(w))
-				lines!(ax, d.x, d.density; color, label = "α = $α" * (α == 1 ? "" : ", k = $(round(k; digits = 2))"))
-			end
-			xlims === nothing || xlims!(ax, xlims[c]...)
-			r == 1 && c == 1 && axislegend(ax; position = :rt, labelsize = 10)
-		end
-	end
-	f
-end;
-
-# ╔═╡ da693131-a97b-4d94-9918-68364dfe8651
-begin
-	"""
-	    add_affine!(post, name, raw, n; offset = 0.0, multiplier = 1.0)
-
-	Stan's `vector<offset = mu, multiplier = sigma>[n] x`: adds the columns `x.1`, …, `x.n`,
-	`x = offset + multiplier * x_raw`, to the draws `post`. `offset` and `multiplier` are
-	numbers or the names of columns of `post`.
-	"""
-	function add_affine!(post, name, raw, n; offset = 0.0, multiplier = 1.0)
-		col(v) = v isa AbstractString ? post[!, v] : v
-		for i in 1:n
-			post[!, "$name.$i"] = col(offset) .+ col(multiplier) .* post[!, "$raw.$i"]
-		end
-		post
-	end
-
-	"""
-	    divergences(r::DHMCResult)
-
-	The number of divergent transitions of all chains.
-	"""
-	divergences(r::DHMCResult) = count(ts -> DynamicHMC.is_divergent(ts.termination),
-		reduce(vcat, [c.tree_statistics for c in r.chains]))
-end;
-
 # ╔═╡ 578bc1c7-14f0-444b-b899-6d287c9932f0
 md"
 Stan's `vector<offset=mu, multiplier=sigma>[K] a` samples ``a`` on the unconstrained scale ``a^{\text{raw}} = (a - \mu)/\sigma``. The DynamicHMC model below does the same explicitly: it samples `logit_spec_raw` and `logit_sens_raw` with a normal(0, 1) prior, which is ``a \sim \text{normal}(\mu, \sigma)`` plus the log Jacobian of ``a = \mu + \sigma a^{\text{raw}}``, and `add_affine!` adds `logit_spec.1`, … to the draws, with Stan's names.
@@ -387,9 +327,6 @@ end
 # ╟─c4360cae-47c4-4b21-9e29-e26008db6bc0
 # ╠═32a48111-5b07-4394-a661-f2db041f8433
 # ╟─847b2ce3-08e7-4ac3-803a-f0a50bc04084
-# ╠═da8b1fa9-77bb-4f97-bce6-3766c9907fd3
-# ╠═e9b0ea40-8c00-4602-90d8-1a525821d1fb
-# ╠═da693131-a97b-4d94-9918-68364dfe8651
 # ╟─578bc1c7-14f0-444b-b899-6d287c9932f0
 # ╟─07a4b473-d473-41d0-b37b-db4f5d0e9bad
 # ╠═f37e3dfb-4047-44f4-9a06-c21eba842d83

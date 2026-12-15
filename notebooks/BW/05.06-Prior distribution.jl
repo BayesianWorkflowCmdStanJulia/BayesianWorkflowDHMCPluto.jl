@@ -35,19 +35,6 @@ Section 5.6 of the book: flat priors on different scales, an informative prior f
 The Stan programs of the CmdStan notebook are shown as Stan code, each followed by its DynamicHMC.jl translation. The Stan programs themselves run in the comparison section at the end of the notebook (set `BWP_STAN=true`).
 """
 
-# ╔═╡ bd61bf8f-f5dd-4139-9718-7a982d6f0225
-# Helper, candidate for the support package: mean, sd and 5%, 50%, 95% quantiles of
-# the draws of the parameters `pars` (`:b` selects `b.1`, `b.2`, …), the columns of
-# CmdStan's summary that the CmdStan notebooks show with `fit_summary`.
-function post_summary(post::DataFrame, pars)
-	cols = filter(n -> any(p -> n == string(p) || startswith(n, string(p) * "."), pars), names(post))
-	DataFrame(:name => cols,
-		:Mean => [mean(post[!, c]) for c in cols], :StdDev => [std(post[!, c]) for c in cols],
-		Symbol("5%") => [quantile(post[!, c], 0.05) for c in cols],
-		Symbol("50%") => [quantile(post[!, c], 0.5) for c in cols],
-		Symbol("95%") => [quantile(post[!, c], 0.95) for c in cols])
-end;
-
 # ╔═╡ 1830305b-b3b8-4da6-a857-277091cc4309
 md" ### Noninformative priors depend on the parameterization."
 
@@ -490,7 +477,6 @@ end
 # ╟─b2d928dc-200f-4f13-9ff9-f2c5a11d3a3c
 # ╠═5792fc0e-ff2d-41fd-9582-4789f8b7bdea
 # ╟─41f82243-0661-4468-92ac-a371195cae75
-# ╠═bd61bf8f-f5dd-4139-9718-7a982d6f0225
 # ╟─1830305b-b3b8-4da6-a857-277091cc4309
 # ╟─15c21f57-9b44-48bd-8d30-d034c2ba9011
 # ╠═66e63cd2-9791-452b-9d8d-dba6a2d0249e

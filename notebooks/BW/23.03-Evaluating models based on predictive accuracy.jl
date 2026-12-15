@@ -86,11 +86,6 @@ md"""
 # ╔═╡ 8bc068c2-aba0-44b5-8b43-f1e3e68007a4
 begin
 	normal_lpdf(y, mu, sigma) = -((y - mu) / sigma)^2 / 2 - log(sigma)
-	function normal_interval_lpdf(lo, hi, mu, sigma)
-		x1, x2 = (lo - mu) / sigma, (hi - mu) / sigma
-		l1, l2 = x1 > 0 ? (logccdf(Normal(), x1), logccdf(Normal(), x2)) : (logcdf(Normal(), x2), logcdf(Normal(), x1))
-		l1 + log1mexp(l2 - l1)
-	end
 	function wc_post(r)
 		post = posterior_df(r)
 		for j in eachindex(prior_score)

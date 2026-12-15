@@ -33,59 +33,6 @@ md"""
 Section 12.4 of the book: the sum of declining exponentials (model 12.2, Figure 12.14) fitted with and without prior information, and how adding data changes the geometry of the posterior (Figure 12.15), with the Lotka-Volterra model and Hudson Bay lynx and hare data of `misc/chapter_12/section_12_04` (`underdetermined.R`, `lotka-volterra.stan`). The Stan programs of the CmdStan notebook are translated to DynamicHMC.jl models; the Stan programs are run in the comparison section at the end.
 """
 
-# ╔═╡ 85a71c80-f84b-408e-9151-2618131d7226
-# Helper, candidate for the support package.
-# Convergence summary of a DynamicHMC result for some variables: R-hat, bulk and tail ESS,
-# and the numbers of divergent transitions and of transitions that hit the maximum tree
-# depth (10, DynamicHMC's default as Stan's), as the CmdStan notebook's `diagnostics(fit, vars)`.
-function diagnostics(r, vars)
-	A = draws_array(r)
-	ts = reduce(vcat, [c.tree_statistics for c in r.chains])
-	ndiv = count(t -> DynamicHMC.is_divergent(t.termination), ts)
-	nmax = count(t -> t.termination == DynamicHMC.REACHED_MAX_DEPTH, ts)
-	DataFrame(map(vars) do v
-		x = A[:, :, findfirst(==(v), r.names)]
-		(variable = v, mean = mean(x), sd = std(vec(x)), q5 = quantile(vec(x), 0.05), q95 = quantile(vec(x), 0.95),
-		 rhat = rhat(x), ess_bulk = ess_bulk(x), ess_tail = ess_tail(x),
-		 divergent = ndiv, treedepth_hits = nmax)
-	end)
-end;
-
-# ╔═╡ 97d4b038-ed69-4b06-98e0-2a74df2c7301
-# Helper, candidate for the support package.
-# Whether each draw (chains stacked, as in `posterior_df(r)`) ended with a divergence.
-divergent_draws(r) = reduce(vcat, [[DynamicHMC.is_divergent(t.termination) for t in c.tree_statistics] for c in r.chains]);
-
-# ╔═╡ c5382646-b98b-462d-ba5e-d2ff7233ffa1
-# Helper, candidate for the support package.
-# Stan's default initialization for DynamicHMC: each chain starts at a point drawn uniformly
-# from (-radius, radius) on the unconstrained scale, redrawn (up to 100 times) while the log
-# density is not finite there. `dhmc_sample` itself does not redraw: a starting point with
-# zero density stops it with "Starting point has non-finite density".
-# One chain is run from each starting point; a chain that stops with an error is left out
-# of the result `r`, and its error message is kept in `failed` (chain => message).
-function dhmc_sample_stan_inits(model, t; rng = Random.default_rng(), nchains = 4, radius = 2.0, kwargs...)
-	ℓ = TransformedLogDensity(t, model)
-	n = TransformVariables.dimension(t)
-	draw() = radius .* (2 .* rand(rng, n) .- 1)
-	runs = map(1:nchains) do c
-		q = draw()
-		for _ in 1:100
-			isfinite(LogDensityProblems.logdensity(ℓ, q)) && break
-			q = draw()
-		end
-		try
-			dhmc_sample(model, t; nchains = 1, rng, init = TransformVariables.transform(t, q), kwargs...)
-		catch e
-			c => first(split(sprint(showerror, e), "\n"))
-		end
-	end
-	ok = filter(x -> !(x isa Pair), runs)
-	r = BayesianWorkflowDHMCPlutoSupport.DHMCResult(t, ok[1].names, reduce(vcat, [x.chains for x in ok]),
-		reduce(vcat, [x.elapsed for x in ok]))
-	(; r, failed = filter(x -> x isa Pair, runs))
-end;
-
 # ╔═╡ 254ebd05-beac-4169-96a8-03d10c0267c6
 md" ### Adding prior information: the sum of declining exponentials."
 
@@ -485,9 +432,6 @@ end
 # ╟─30cffb9d-6cad-4b5b-b97a-6cb3b2505ae2
 # ╠═b8f7da42-9cda-4ce0-ab7b-36c77abc6ca0
 # ╟─f818f500-1196-49a6-a10e-4e42b4ac6b55
-# ╠═85a71c80-f84b-408e-9151-2618131d7226
-# ╠═97d4b038-ed69-4b06-98e0-2a74df2c7301
-# ╠═c5382646-b98b-462d-ba5e-d2ff7233ffa1
 # ╟─254ebd05-beac-4169-96a8-03d10c0267c6
 # ╟─1af413de-8f87-4346-bc86-678baffe702a
 # ╟─7881ce71-598d-4ebc-a356-8300cf0847f9

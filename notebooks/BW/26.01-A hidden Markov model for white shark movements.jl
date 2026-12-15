@@ -178,30 +178,6 @@ begin
 		sum(x -> logpdf(Normal(0, 1), x), xangle) + sum(x -> logpdf(Normal(0, 0.5), x), yangle)
 end;
 
-# ╔═╡ 51c77a16-2cad-47a8-9158-5746898abd01
-begin
-	# Helper, candidate for the support package.
-	# Stan's default initial values: every parameter drawn uniformly on (-2, 2) on the
-	# unconstrained scale; the values in `fixed` replace the drawn ones.
-	stan_init(rng, t; fixed...) =
-		merge(TransformVariables.transform(t, 4 .* rand(rng, TransformVariables.dimension(t)) .- 2), values(fixed))
-	# Helper, candidate for the support package.
-	# One chain from each initial value in `inits` (Stan's `init` with a vector of NamedTuples),
-	# combined in one result.
-	function dhmc_sample_inits(model, t, inits; rng = Random.default_rng(), kwargs...)
-		rs = [dhmc_sample(model, t; nchains = 1, rng, init, kwargs...) for init in inits]
-		BayesianWorkflowDHMCPlutoSupport.DHMCResult(t, rs[1].names, reduce(vcat, [r.chains for r in rs]),
-			reduce(vcat, [r.elapsed for r in rs]))
-	end
-	# Helper, candidate for the support package.
-	# The log density (with the log Jacobian, the analogue of Stan's lp__ up to a constant) of each draw,
-	# chains stacked as in `posterior_df(r)`.
-	function lp_draws(r, model)
-		ℓ = TransformedLogDensity(r.transformation, model)
-		[LogDensityProblems.logdensity(ℓ, q) for ch in r.chains for q in eachcol(ch.posterior_matrix)]
-	end
-end;
-
 # ╔═╡ 213e10da-7f74-4614-a18e-29f242075e39
 md"""
 The Stan program is the book's `step_turn_hmm.stan`. The forward algorithm restarts at the beginning of each track, with the initial distribution ``\delta``. The generated quantities (state decoding and pseudo-residuals, used in notebook 26.02) are those of the book, but only `state1_prob`, `state_sequence`, `pseudo_residuals` and `llike` are saved; the forward and backward variables are kept local. In the DynamicHMC version below the generated quantities are not needed (notebook 26.02 computes them from the draws). Stan's `array[Nstates] simplex[Nstates] tpm` becomes two rows `tpm1` and `tpm2`, each a `UnitSimplex(2)`; `hmm_draws` below turns the draws into a table with Stan's names (`tpm.1.2`, `shape.1`, `kappa.2`, …) and adds the log density `lp` of each draw.
@@ -1059,7 +1035,6 @@ end
 # ╟─b2edda3b-29fc-4d80-95ac-96e87f209586
 # ╟─41f4ca6a-62e8-4718-9094-ba55b6a75d3f
 # ╠═53f9e28f-ee76-4674-af0b-6f57b0a95ec9
-# ╠═51c77a16-2cad-47a8-9158-5746898abd01
 # ╟─213e10da-7f74-4614-a18e-29f242075e39
 # ╠═d54210d0-92b5-417f-bb2a-2df6893e232c
 # ╠═fad8e795-a468-4489-8b74-9118f6bfd987

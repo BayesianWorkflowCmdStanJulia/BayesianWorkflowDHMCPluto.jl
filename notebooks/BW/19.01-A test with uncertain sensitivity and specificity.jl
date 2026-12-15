@@ -35,40 +35,6 @@ Sections 19.1 and 19.2 of the book (`coronavirus/coronavirus.R`): in April 2020,
 The Stan program of the CmdStan notebook is translated to DynamicHMC.jl; the Stan program itself runs in the comparison section at the end of the notebook.
 """
 
-# ╔═╡ 6a980123-c6ca-46fd-bfaf-efddc7179a12
-# shortest posterior interval (Liu, Gelman and Zheng 2015), optionally including bounds of the parameter space
-function spin(x; lower = nothing, upper = nothing, conf = 0.95)
-	x = sort(vec(x))
-	lower === nothing || (x = [lower; x])
-	upper === nothing || (x = [x; upper])
-	n = length(x)
-	gap = round(Int, conf * n)
-	width = x[(gap + 1):n] .- x[1:(n - gap)]
-	i = argmin(width)
-	(x[i], x[i + gap])
-end;
-
-# ╔═╡ f55f4c48-e059-40ff-bd16-14164b144144
-# posterior densities when the prior (top row) or the likelihood (bottom row) is power scaled by α
-function powerscale_dens(post, vars; alphas = (0.5, 1.0, 2.0), xlims = nothing)
-	f = Figure(; size = (1000, 480))
-	for (r, (comp, lr)) in enumerate([("Prior power-scaling", post.lprior), ("Likelihood power-scaling", post.log_lik)])
-		Label(f[r, 0], comp; rotation = π / 2, tellheight = false)
-		for (c, v) in enumerate(vars)
-			ax = Axis(f[r, c]; title = r == 1 ? v : "")
-			hideydecorations!(ax)
-			for (α, color) in zip(alphas, (:blue, :black, :red))
-				w, k = importance_weights((α - 1) .* lr)
-				d = kde(post[:, v]; weights = Weights(w))
-				lines!(ax, d.x, d.density; color, label = "α = $α" * (α == 1 ? "" : ", k = $(round(k; digits = 2))"))
-			end
-			xlims === nothing || xlims!(ax, xlims[c]...)
-			r == 1 && c == 1 && axislegend(ax; position = :rt, labelsize = 10)
-		end
-	end
-	f
-end;
-
 # ╔═╡ c7b24541-e59f-4341-9015-4b685889c5c3
 md"
 ### A classical estimate
@@ -294,8 +260,6 @@ end
 # ╟─1778e05e-e734-4e81-a001-63762ceacb0c
 # ╠═e63a05ca-db27-4385-a6c9-885b88e42f5e
 # ╟─42b5bff3-13e2-4623-83fe-ad2aa3f6266b
-# ╠═6a980123-c6ca-46fd-bfaf-efddc7179a12
-# ╠═f55f4c48-e059-40ff-bd16-14164b144144
 # ╟─c7b24541-e59f-4341-9015-4b685889c5c3
 # ╠═984f65d3-233e-4e5b-b648-903b08da46b1
 # ╟─d2c94504-9293-4be3-88e1-0bb72d444dab

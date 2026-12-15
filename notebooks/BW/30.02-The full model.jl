@@ -276,42 +276,6 @@ md"
 The book initializes 40 Pathfinder paths from uniform(-2, 2) and runs MCMC from Pathfinder draws. Here: 40 L-BFGS optimizations of the same target from uniform(-2, 2) starting points; a run that starts with ``p_{0,2} \le 0`` (outside the support) fails at once, as Pathfinder paths fail. In place of the Pareto ``\hat{k}`` of Pathfinder's importance sampling, the Pareto ``\hat{k}`` of importance sampling with a normal (Laplace) approximation at the best optimum as the proposal.
 "
 
-# ╔═╡ 6b7fe0d9-99f9-4a1a-a132-960c4380ff3f
-# Helper, candidate for the support package (in place of multi-path Pathfinder; optim_init of 25.02
-# returns only the best run): L-BFGS on the unconstrained scale, with the log Jacobian of `t` (the target
-# of Pathfinder and of Stan's lp__), from `starts` random starting points uniform on (-2, 2), as Stan's
-# default inits. One row per run: the log density at the end (-Inf: the run failed, e.g. it started
-# outside the support), whether L-BFGS converged, and the end point on the scale of the parameters.
-function optim_runs(model, t; starts = 40, rng = Xoshiro(1))
-	function f(x)
-		θ, logjac = TransformVariables.transform_and_logjac(t, x)
-		v = model(θ) + logjac
-		isfinite(v) ? -v : oftype(v, Inf)
-	end
-	g!(G, x) = FD.gradient!(G, f, x)
-	fits = [Optim.optimize(f, g!, 4 .* rand(rng, TransformVariables.dimension(t)) .- 2, Optim.LBFGS(),
-		Optim.Options(iterations = 2000)) for _ in 1:starts]
-	DataFrame(run = 1:starts, lp = -Optim.minimum.(fits), converged = Optim.converged.(fits),
-		θ = [TransformVariables.transform(t, Optim.minimizer(r)) for r in fits])
-end;
-
-# ╔═╡ ef34e6fa-9c1a-4a84-87c4-64175c827419
-# Helper, candidate for the support package: a normal (Laplace) approximation on the unconstrained
-# scale of `t` at the optimum θ̂ (Hessian by central differences of the gradient, as dhmc_laplace of
-# 11.09), used as importance sampling proposal for the posterior, as Pathfinder uses its normal
-# approximations. Returns the Pareto k of the importance ratios (k < 0.7: a good approximation).
-function laplace_pareto_k(model, t, θ̂; ndraws = 1000, rng = Xoshiro(1), h = 1e-5)
-	ℓ = TransformedLogDensity(t, model)
-	∇ℓ = BayesianWorkflowDHMCPlutoSupport.ADgradient(:ForwardDiff, ℓ)
-	grad(x) = LogDensityProblems.logdensity_and_gradient(∇ℓ, x)[2]
-	x̂ = collect(Float64, TransformVariables.inverse(t, θ̂))
-	d = length(x̂)
-	H = reduce(hcat, [(grad(x̂ .+ h .* (1:d .== i)) .- grad(x̂ .- h .* (1:d .== i))) ./ 2h for i in 1:d])
-	q = MvNormal(x̂, inv(Symmetric(-(H + H') / 2)))
-	X = rand(rng, q, ndraws)
-	importance_weights([LogDensityProblems.logdensity(ℓ, x) - logpdf(q, x) for x in eachcol(X)])[2]
-end;
-
 # ╔═╡ 03798c97-522e-4e34-a2fb-7f16a6c75163
 begin
 	t_opt2 = @elapsed opt2 = optim_runs(m_star, t_planetary_motion_star; starts = 40, rng = Xoshiro(123))
@@ -322,24 +286,6 @@ begin
 	 minor_modes = count(lp -> isfinite(lp) && lp <= maximum(opt2.lp) - 10, opt2.lp),
 	 pareto_k = round(pareto_k; digits = 2), init = init2)
 end
-
-# ╔═╡ 08a00da0-faad-4413-8d5a-f3f1e07133f5
-# Helper, candidate for the support package.
-# Convergence summary of a DynamicHMC result for some variables: R-hat, bulk and tail ESS,
-# and the numbers of divergent transitions and of transitions that hit the maximum tree
-# depth (10, DynamicHMC's default as Stan's), as the CmdStan notebook's `diagnostics(fit, vars)`.
-function diagnostics(r, vars)
-	A = draws_array(r)
-	ts = reduce(vcat, [c.tree_statistics for c in r.chains])
-	ndiv = count(t -> DynamicHMC.is_divergent(t.termination), ts)
-	nmax = count(t -> t.termination == DynamicHMC.REACHED_MAX_DEPTH, ts)
-	DataFrame(map(vars) do v
-		x = A[:, :, findfirst(==(v), r.names)]
-		(variable = v, mean = mean(x), sd = std(vec(x)), q5 = quantile(vec(x), 0.05), q95 = quantile(vec(x), 0.95),
-		 rhat = rhat(x), ess_bulk = ess_bulk(x), ess_tail = ess_tail(x),
-		 divergent = ndiv, treedepth_hits = nmax)
-	end)
-end;
 
 # ╔═╡ a8d7ddd1-fbf3-4c9b-99ce-4fb9f57c1fb7
 md"
@@ -521,10 +467,7 @@ end
 # ╟─5e32ca63-780d-461b-addd-b67daee18089
 # ╠═d72b6659-bd6e-417a-8f5c-bfdf62bfe0eb
 # ╟─88a6c728-d2d9-4f20-8d25-68805dba4391
-# ╠═6b7fe0d9-99f9-4a1a-a132-960c4380ff3f
-# ╠═ef34e6fa-9c1a-4a84-87c4-64175c827419
 # ╠═03798c97-522e-4e34-a2fb-7f16a6c75163
-# ╠═08a00da0-faad-4413-8d5a-f3f1e07133f5
 # ╟─a8d7ddd1-fbf3-4c9b-99ce-4fb9f57c1fb7
 # ╠═36688299-d1b5-4cfc-a5c9-415988626eed
 # ╟─e50b805d-d78b-4230-ba63-2bf7ea888513

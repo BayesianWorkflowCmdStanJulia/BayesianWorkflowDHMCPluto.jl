@@ -75,7 +75,7 @@ md"
 "
 
 # ╔═╡ af783b7d-5084-44b0-9eef-802b16b13050
-# Helper, candidate for the support package: the dogs data and models of chapter 21
+# the dogs data and models of chapter 21
 begin
 	# The data of the Stan programs and their transformed data: the numbers of previous
 	# shocks (prev_shock) and avoidances (prev_avoid) before each trial, time centered
@@ -102,11 +102,7 @@ begin
 	DogsData(data::NamedTuple) = DogsData(data.y, data.T_obs)
 	# the trials in the likelihood
 	obs_trials(d::DogsData) = 2:d.T_obs
-	# sum of Bernoulli log probabilities of the outcomes Y, from the linear predictor (logit p)
-	# or from log p; log(-expm1(x)) is log(1 - exp(x)), accurate for x close to 0
-	bernoulli_logit_sum(Y, eta) = sum(Y .* eta .- log1pexp.(eta))
-	log1m_exp(x) = log(-expm1(x))
-	bernoulli_log_sum(Y, lp) = sum(Y .* lp .+ (1 .- Y) .* log1m_exp.(lp))
+	# sums of Bernoulli log probabilities: bernoulli_logit_sum and bernoulli_log_sum of the support package
 	# Stan's student_t_lpdf(x | 3, 0, s)
 	student_t3_lpdf(x, s) = logpdf(TDist(3), x / s) - log(s)
 	# simulate the dogs of the logarithmic model trial by trial, given each dog's a and b

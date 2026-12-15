@@ -483,25 +483,6 @@ md"
 The book runs Pathfinder with 40 paths from the default initial values, then MCMC initialized with Pathfinder draws. Here: 40 L-BFGS optimizations of the same target (the log density on the unconstrained scale, as Pathfinder's) from 40 draws of ``\log k^{(0)} \sim \text{uniform}(-2, 2)``; the runs that end in a minor mode are the counterpart of Pathfinder's paths whose draws get negligible importance weight. All 8 chains then start at the best optimum (Pathfinder gives each chain a different draw from the main mode).
 "
 
-# ╔═╡ aae1fbfa-9f06-4e49-a412-f718837087f8
-# Helper, candidate for the support package (in place of multi-path Pathfinder; optim_init of 25.02
-# returns only the best run): L-BFGS on the unconstrained scale, with the log Jacobian of `t` (the target
-# of Pathfinder and of Stan's lp__), from `starts` random starting points uniform on (-2, 2), as Stan's
-# default inits. One row per run: the log density at the end (-Inf: the run failed, e.g. it started
-# outside the support), whether L-BFGS converged, and the end point on the scale of the parameters.
-function optim_runs(model, t; starts = 40, rng = Xoshiro(1))
-	function f(x)
-		θ, logjac = TransformVariables.transform_and_logjac(t, x)
-		v = model(θ) + logjac
-		isfinite(v) ? -v : oftype(v, Inf)
-	end
-	g!(G, x) = FD.gradient!(G, f, x)
-	fits = [Optim.optimize(f, g!, 4 .* rand(rng, TransformVariables.dimension(t)) .- 2, Optim.LBFGS(),
-		Optim.Options(iterations = 2000)) for _ in 1:starts]
-	DataFrame(run = 1:starts, lp = -Optim.minimum.(fits), converged = Optim.converged.(fits),
-		θ = [TransformVariables.transform(t, Optim.minimizer(r)) for r in fits])
-end;
-
 # ╔═╡ 8e357085-47f9-4b6c-b45d-f49b4ebc3791
 begin
 	t_opt1 = @elapsed opt1 = optim_runs(m_planet, t_planetary_motion; starts = 40, rng = Xoshiro(123))
@@ -514,24 +495,6 @@ end
 # the modes the 40 runs end in
 sort(combine(groupby(DataFrames.transform(opt1, :θ => ByRow(θ -> round(θ.k; digits = 2)) => :k), :k),
 	nrow => :runs, :lp => (x -> round(maximum(x))) => :lp), :lp; rev = true)
-
-# ╔═╡ aeb400b3-5b6e-4182-ba80-4d49ede3d87e
-# Helper, candidate for the support package.
-# Convergence summary of a DynamicHMC result for some variables: R-hat, bulk and tail ESS,
-# and the numbers of divergent transitions and of transitions that hit the maximum tree
-# depth (10, DynamicHMC's default as Stan's), as the CmdStan notebook's `diagnostics(fit, vars)`.
-function diagnostics(r, vars)
-	A = draws_array(r)
-	ts = reduce(vcat, [c.tree_statistics for c in r.chains])
-	ndiv = count(t -> DynamicHMC.is_divergent(t.termination), ts)
-	nmax = count(t -> t.termination == DynamicHMC.REACHED_MAX_DEPTH, ts)
-	DataFrame(map(vars) do v
-		x = A[:, :, findfirst(==(v), r.names)]
-		(variable = v, mean = mean(x), sd = std(vec(x)), q5 = quantile(vec(x), 0.05), q95 = quantile(vec(x), 0.95),
-		 rhat = rhat(x), ess_bulk = ess_bulk(x), ess_tail = ess_tail(x),
-		 divergent = ndiv, treedepth_hits = nmax)
-	end)
-end;
 
 # ╔═╡ d8defe7b-96ad-4d30-a9ef-312b25d5379a
 begin
@@ -679,10 +642,8 @@ end
 # ╟─6fe2c76c-07cc-49f1-81f6-5c428ace9e95
 # ╟─c9ff62ac-2682-4c1e-af54-9d2420a89902
 # ╟─29cda14d-3258-48f6-95b4-634d54412064
-# ╠═aae1fbfa-9f06-4e49-a412-f718837087f8
 # ╠═8e357085-47f9-4b6c-b45d-f49b4ebc3791
 # ╠═3461026a-4375-4645-8505-0ec40539c7d4
-# ╠═aeb400b3-5b6e-4182-ba80-4d49ede3d87e
 # ╠═d8defe7b-96ad-4d30-a9ef-312b25d5379a
 # ╟─068413f9-7084-44eb-a5d5-1c0878d1cf8e
 # ╟─823988fe-a24b-4dd5-8068-7019b70f3b16

@@ -38,81 +38,6 @@ Exercise 13.3 (MRP with 5000 simulated respondents and ways to speed the computa
 The CmdStan notebook fits the models with Stan and uses CmdStan's ADVI for exercise 13.7. Here the models are DynamicHMC.jl translations, and ADVI is the small mean-field implementation of notebook 13.02 (the ELBO estimated with a fixed set of draws and maximized with L-BFGS; no ADVI package is part of this project). The Stan programs are shown as Stan code, each followed by its DynamicHMC.jl translation; they run in the comparison section at the end (set `BWP_STAN=true`), where CmdStan's ADVI is shown as well.
 """
 
-# ╔═╡ c3ab3789-d76e-5c8f-8d25-57d71bab7537
-# Helper, candidate for the support package (as in notebook 13.02)
-begin
-	const FD = BayesianWorkflowDHMCPlutoSupport.ForwardDiff
-
-	"""
-	    unconstrained_logdensity(model, t)
-
-	The log density of `model` on the unconstrained scale of transformation `t`,
-	the log Jacobian included (Stan's `lp__`), as a function of a vector.
-	"""
-	unconstrained_logdensity(model, t) = x -> begin
-		θ, lj = TransformVariables.transform_and_logjac(t, x)
-		model(θ) + lj
-	end
-
-	# draws (columns of X, unconstrained) as a DataFrame of the parameters, Stan's names
-	function draws_df(t, X)
-		θs = [TransformVariables.transform(t, x) for x in eachcol(X)]
-		names = BayesianWorkflowDHMCPlutoSupport.flat_names(first(θs))
-		DataFrame(permutedims(reduce(hcat, BayesianWorkflowDHMCPlutoSupport.flat_values.(θs))), names)
-	end
-
-	"""
-	    advi(model, t; family = :meanfield, draws = 4000, n_mc = 1000, rng)
-
-	ADVI: the normal approximation (on the unconstrained scale of `t`) that maximizes
-	the ELBO, mean-field (`family = :meanfield`, diagonal covariance) or full-rank
-	(`:fullrank`). The ELBO is estimated with `n_mc` fixed standard normal draws and
-	maximized with L-BFGS. Returns `draws` draws of the parameters, with `log_p__`
-	(the log density) and `log_g__` (the approximation's log density), as CmdStan's
-	`Variational`, and the approximation itself as metadata `"q"`.
-	"""
-	function advi(model, t; family = :meanfield, draws = 4000, n_mc = 1000, rng = Random.default_rng())
-		lp = unconstrained_logdensity(model, t)
-		d = TransformVariables.dimension(t)
-		E = randn(rng, d, n_mc)
-		lower = [(i, j) for j in 1:d for i in j:d]
-		function scale(p)
-			family == :meanfield && return Diagonal(exp.(p[d+1:2d]))
-			L = zeros(eltype(p), d, d)
-			for (k, (i, j)) in enumerate(lower)
-				L[i, j] = i == j ? exp(p[d+k]) : p[d+k]
-			end
-			LowerTriangular(L)
-		end
-		function negelbo(p)
-			μ, L = p[1:d], scale(p)
-			v = -(sum(lp(μ .+ L * E[:, s]) for s in 1:n_mc) / n_mc + sum(log, diag(L)))
-			isfinite(v) ? v : oftype(v, Inf)
-		end
-		p0 = zeros(family == :meanfield ? 2d : d + length(lower))
-		res = Optim.optimize(negelbo, (G, p) -> FD.gradient!(G, negelbo, p), p0, Optim.LBFGS())
-		p̂ = Optim.minimizer(res)
-		L = Matrix(scale(p̂))
-		q = MvNormal(p̂[1:d], Symmetric(L * L'))
-		X = rand(rng, q, draws)
-		df = draws_df(t, X)
-		df.log_p__ = [lp(x) for x in eachcol(X)]
-		df.log_g__ = logpdf(q, X)
-		metadata!(df, "q", q)
-	end
-
-end;
-
-# ╔═╡ 4e407136-a760-5423-995e-0d8d372f4f1b
-# Helper, candidate for the support package (copied from notebook 04)
-"""
-    divergences(r::DHMCResult)
-
-The number of divergent transitions of all chains.
-"""
-divergences(r::DHMCResult) = count(ts -> DynamicHMC.is_divergent(ts.termination),
-	reduce(vcat, [c.tree_statistics for c in r.chains]))
-
 # ╔═╡ d7b166eb-2de3-5cbc-aa9d-4f3e926146c0
 md" ### Exercise 13.3: MRP and faster computation."
 
@@ -598,8 +523,6 @@ end
 # ╟─553ebb71-b5c4-5188-9c75-81ed7e93de68
 # ╠═0058f2ce-c3bf-5a73-b90f-02d06447f45a
 # ╟─367e6336-e663-597f-9609-3bb4a35c5080
-# ╠═c3ab3789-d76e-5c8f-8d25-57d71bab7537
-# ╠═4e407136-a760-5423-995e-0d8d372f4f1b
 # ╟─d7b166eb-2de3-5cbc-aa9d-4f3e926146c0
 # ╟─66d54750-9304-5e8b-887d-7c5ffe564ec5
 # ╠═67e69fb4-d14e-5587-a4e4-e2bae9afd00e

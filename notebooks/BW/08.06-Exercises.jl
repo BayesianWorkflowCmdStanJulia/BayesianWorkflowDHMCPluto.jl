@@ -35,19 +35,6 @@ Worked versions of exercises 8.1-8.6. These are not in the book's code. Exercise
 The Stan programs of the CmdStan notebook are shown as Stan code, each followed by its DynamicHMC.jl translation; their `transformed parameters` and `generated quantities` are computed in Julia from the draws. The Stan programs themselves run in the comparison section at the end of the notebook (set `BWP_STAN=true`).
 """
 
-# ╔═╡ 62b8838e-0e06-4688-a63b-1f5dbd57bf5d
-# Helper, candidate for the support package: mean, sd and 5%, 50%, 95% quantiles of
-# the draws of the parameters `pars` (`:b` selects `b.1`, `b.2`, …), the columns of
-# CmdStan's summary that the CmdStan notebooks show with `fit_summary`.
-function post_summary(post::DataFrame, pars)
-	cols = filter(n -> any(p -> n == string(p) || startswith(n, string(p) * "."), pars), names(post))
-	DataFrame(:name => cols,
-		:Mean => [mean(post[!, c]) for c in cols], :StdDev => [std(post[!, c]) for c in cols],
-		Symbol("5%") => [quantile(post[!, c], 0.05) for c in cols],
-		Symbol("50%") => [quantile(post[!, c], 0.5) for c in cols],
-		Symbol("95%") => [quantile(post[!, c], 0.95) for c in cols])
-end;
-
 # ╔═╡ e96e1e55-8e1a-444b-9ffc-534d2fb74bb0
 md" ### Exercise 8.1: logistic regression with normal(0, 10) priors."
 
@@ -722,7 +709,6 @@ end
 # ╟─8d1a0658-0f4c-4143-95f2-a7a2f5e92852
 # ╠═3e4e96b6-f928-4935-9e25-990d9790d841
 # ╟─453ee420-aa81-4574-b189-6002d0166a81
-# ╠═62b8838e-0e06-4688-a63b-1f5dbd57bf5d
 # ╟─e96e1e55-8e1a-444b-9ffc-534d2fb74bb0
 # ╟─9afcd38f-790c-41fc-a9ee-49658c58d8f5
 # ╠═b985d8f9-a4b4-465a-9c02-852f8c440bfa

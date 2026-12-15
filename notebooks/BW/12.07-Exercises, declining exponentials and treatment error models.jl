@@ -33,24 +33,6 @@ md"""
 Worked versions of exercises 12.2 and 12.3 (when the sum of declining exponentials can be fit, and how strong the prior must be) and 12.8-12.10 (treatment error models in before-after studies). The Stan programs of the CmdStan notebook are translated to DynamicHMC.jl models; the Stan programs are run in the comparison section at the end.
 """
 
-# ╔═╡ b2ef3feb-d572-46cc-9c05-ec2ef31769bd
-# Helper, candidate for the support package.
-# Convergence summary of a DynamicHMC result for some variables: R-hat, bulk and tail ESS,
-# and the numbers of divergent transitions and of transitions that hit the maximum tree
-# depth (10, DynamicHMC's default as Stan's), as the CmdStan notebook's `diagnostics(fit, vars)`.
-function diagnostics(r, vars)
-	A = draws_array(r)
-	ts = reduce(vcat, [c.tree_statistics for c in r.chains])
-	ndiv = count(t -> DynamicHMC.is_divergent(t.termination), ts)
-	nmax = count(t -> t.termination == DynamicHMC.REACHED_MAX_DEPTH, ts)
-	DataFrame(map(vars) do v
-		x = A[:, :, findfirst(==(v), r.names)]
-		(variable = v, mean = mean(x), sd = std(vec(x)), q5 = quantile(vec(x), 0.05), q95 = quantile(vec(x), 0.95),
-		 rhat = rhat(x), ess_bulk = ess_bulk(x), ess_tail = ess_tail(x),
-		 divergent = ndiv, treedepth_hits = nmax)
-	end)
-end;
-
 # ╔═╡ 2a037a9a-a233-4383-ba44-d589e74085a6
 md" ### Exercise 12.2: mapping where the sum of exponentials can be fit."
 
@@ -503,7 +485,6 @@ end
 # ╟─3a6c921a-ddf3-410e-b86d-5227a8faee0f
 # ╠═b32e7a31-d32c-423e-ab3d-efc9488e07f9
 # ╟─35373758-dc9c-4e80-85fa-8b27c39c7423
-# ╠═b2ef3feb-d572-46cc-9c05-ec2ef31769bd
 # ╟─2a037a9a-a233-4383-ba44-d589e74085a6
 # ╟─2d6df951-6305-485a-adda-07936d607ce5
 # ╠═e4596feb-94bc-4a43-a50a-cd272d0452d0

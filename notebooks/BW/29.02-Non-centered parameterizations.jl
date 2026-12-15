@@ -68,34 +68,6 @@ md"""
 ###### Stan's `sum_to_zero_vector[K]` is a vector of ``K - 1`` free parameters ``x`` mapped to ``K`` values ``a = Hx`` that sum to zero, with ``H`` the ``K \times (K - 1)`` Helmert matrix (orthonormal columns that sum to zero, as Stan's isometric transform; any such basis gives the same distribution of ``a``). With ``J = 2409`` respondents ``H`` is not formed: `sum_to_zero` computes ``Hx`` and `sum_to_zero_adjoint` computes ``H^T g`` (for the gradient) in ``O(K)`` operations. The transform has a constant Jacobian, and ``\sum a_i^2 = \sum x_i^2``.
 """
 
-# ╔═╡ fd08a44a-749a-43a3-9d29-e583b0b6070b
-begin
-	# Helper, candidate for the support package: a = H x, H the K × (K - 1) Helmert basis, O(K)
-	function sum_to_zero(x)
-		K = length(x) + 1
-		a = zeros(eltype(x), K)
-		s = zero(eltype(x))
-		for j in K-1:-1:1
-			c = x[j] / sqrt(j * (j + 1))
-			s += c
-			a[j] += s
-			a[j+1] -= j * c
-		end
-		a
-	end
-	# H' g
-	function sum_to_zero_adjoint(g)
-		K = length(g)
-		x = zeros(eltype(g), K - 1)
-		s = zero(eltype(g))
-		for j in 1:K-1
-			s += g[j]
-			x[j] = (s - j * g[j+1]) / sqrt(j * (j + 1))
-		end
-		x
-	end
-end;
-
 # ╔═╡ 7ad2fa65-cfd2-4b89-af08-6bdb9da491f9
 let x = randn(Xoshiro(1), 9), a = sum_to_zero(x), g = randn(Xoshiro(2), 10)
 	(sum_a = sum(a), norm_a_minus_norm_x = norm(a) - norm(x), adjoint_check = dot(g, a) - dot(sum_to_zero_adjoint(g), x))
@@ -234,39 +206,13 @@ md"""
 """
 
 # ╔═╡ 40c0bc69-2c7a-4b03-b481-1d3a4597a4f2
-# Helper, candidate for the support package: a log density with a hand-written gradient.
-# f(θ) returns (log density, Dict of d/dθ); t is a NamedTuple transformation of asℝ, asℝ₊,
-# as(Vector, n) and as(Vector, asℝ₊, n) components.
+# the hand-written gradient for `ad = :manual` (`ManualGradient` of the support package)
 begin
 	const LDP = LogDensityProblems
-	function manual_logdensity_and_gradient(f, t, x)
-		all(isfinite, x) || return -Inf, zeros(length(x))
-		θ = TransformVariables.transform(t, x)
-		lp, g = f(θ)
-		G = Float64[]
-		for k in keys(θ)
-			tr = getfield(t, :inner)[k]
-			if tr isa TransformVariables.TVExp || tr isa TransformVariables.ArrayTransformation{<:TransformVariables.TVExp}
-				lp += sum(log, θ[k])                     # log Jacobian of exp
-				append!(G, g[k] .* θ[k] .+ 1)
-			else
-				append!(G, g[k])
-			end
-		end
-		isfinite(lp) || return -Inf, zeros(length(x))
-		lp, G
-	end
-	struct ManualGradient{L, F}
-		ℓ::L
-		f::F
-	end
-	LDP.capabilities(::Type{<:ManualGradient}) = LDP.LogDensityOrder{1}()
-	LDP.dimension(g::ManualGradient) = LDP.dimension(g.ℓ)
-	LDP.logdensity(g::ManualGradient, x) = LDP.logdensity(g.ℓ, x)
-	LDP.logdensity_and_gradient(g::ManualGradient, x) = manual_logdensity_and_gradient(g.f, g.ℓ.transformation, x)
 	BayesianWorkflowDHMCPlutoSupport.ADgradient(::Val{:manual}, ℓ::TransformedLogDensity{<:Any, ParkIRT}) =
 		ManualGradient(ℓ, θ -> park_logpost_grad(ℓ.log_density_function, θ))
 end;
+
 
 # ╔═╡ 92433522-db22-4603-9aff-f038ddd75082
 md" ###### The hand-written gradient against ForwardDiff, at a random point, for the parameterizations of this notebook (largest differences of the log density and of the gradient):"
@@ -577,7 +523,6 @@ end
 # ╠═bee05bf1-d474-4f52-82fd-bc7feae81c0d
 # ╠═b4c25f60-39bf-4266-8b8b-379885a4d3d4
 # ╟─5c8f2d83-dd08-4f05-ad6c-b258e825caa4
-# ╠═fd08a44a-749a-43a3-9d29-e583b0b6070b
 # ╠═7ad2fa65-cfd2-4b89-af08-6bdb9da491f9
 # ╟─5a8d122c-2b7e-4915-bc33-83d25c9fe4ba
 # ╟─0ce4a620-f696-492b-985e-1cc6bd30cd8f

@@ -32,100 +32,8 @@ notebook_layout()
 md"""
 The target model is a two-component Poisson mixture whose mixing probability depends on predictors through a logistic regression. We build and check the two submodels separately, starting with the mixture with a constant mixing probability, using single fits to simulated data and simulation-based calibration (SBC).
 
-The CmdStan notebook fits the Stan programs with CmdStan, and runs SBC with `sbc_run` of BayesianWorkflowCmdStanPlutoSupport. Here every Stan program is translated to a DynamicHMC.jl model (the cell directly below its Stan code), and `dhmc_sbc_run` (the helper cell below, as in the 14.01 notebook) runs SBC with DynamicHMC: same arguments, same simulated datasets (same generators and seeds), same result table. The Stan programs themselves run in the comparison section at the end of the notebook (set `BWP_STAN=true`).
+The CmdStan notebook fits the Stan programs with CmdStan, and runs SBC with `sbc_run` of BayesianWorkflowCmdStanPlutoSupport. Here every Stan program is translated to a DynamicHMC.jl model (the cell directly below its Stan code), and `dhmc_sbc_run` of the support package runs SBC with DynamicHMC: same arguments, same simulated datasets (same generators and seeds), same result table. The Stan programs themselves run in the comparison section at the end of the notebook (set `BWP_STAN=true`).
 """
-
-# ╔═╡ 63fdefd1-9583-526d-a335-535bf593c26f
-# Helper, candidate for the support package
-begin
-	"""
-	    divergences(r::DHMCResult)
-
-	The number of divergent transitions of all chains.
-	"""
-	divergences(r::DHMCResult) = count(ts -> DynamicHMC.is_divergent(ts.termination),
-		reduce(vcat, [c.tree_statistics for c in r.chains]))
-
-	"""
-	    dhmc_sbc_run(model, t, generate, S; vars, M = 100, ndraws = 1000, nchains = 4,
-	                 seed = 1, ntasks = 1, derived = identity, fit = nothing, kwargs...) -> DataFrame
-
-	Simulation-based calibration checking with DynamicHMC.jl: the counterpart of `sbc_run`
-	of BayesianWorkflowCmdStanPlutoSupport, with the same arguments where possible and the
-	same result.
-
-	* `generate(rng)` returns `(truth, data)`: the true values of the test quantities (a
-	  NamedTuple) and a simulated dataset, as for `sbc_run`.
-	* `model(data)` builds the model (a callable log density) for a dataset; `t` is its
-	  transformation. These two take the place of `sbc_run`'s `StanModel`.
-	* Each dataset is fit with `dhmc_sample(model(data), t; ndraws, nchains, rng, kwargs...)`
-	  (`ndraws` per chain, Stan's `num_samples`); `kwargs` are passed on (`init`, `ad`,
-	  `warmup_stages`). `derived(post)` may add columns to the draws, e.g. the parameters
-	  Stan declares with `offset`/`multiplier`.
-	* `fit`, if given, replaces NUTS (`sbc_run`'s `sampler`): `fit(m, t, rng)` returns a
-	  DataFrame of draws, e.g. of an ADVI approximation; there are then no divergences and
-	  `max_rhat` is `NaN`.
-	* The draws are thinned to `M` equally spaced draws, and the rank of each true value among
-	  them, in `0:M`, is `sbc_rank(truth, draws)`.
-
-	The `S` datasets are drawn one after another from `Xoshiro(seed)`; dataset `s` is fit with
-	`Xoshiro(seed + s)` and ranked with `Xoshiro(seed + 100_000 + s)`, as in `sbc_run`. A fit that
-	throws an error is left out. With `ntasks > 1` the fits run in `ntasks` tasks on Julia's
-	threads (after the first fit, which runs alone); the result does not depend on `ntasks`.
-	(With Julia 1.13 on macOS, long multithreaded runs crashed Julia now and then, in the garbage
-	collector, so the notebooks use the default `ntasks = 1`.)
-
-	Returns a DataFrame with one row per simulation and variable: `sim`, `variable`, `rank`,
-	`truth`, `mean` and `sd` (of all draws), `divergent` (the number of divergent transitions
-	of the fit) and `max_rhat` (the largest R̂ over `vars`).
-	"""
-	function dhmc_sbc_run(model, t, generate, S::Integer; vars, M::Integer = 100,
-			ndraws::Integer = 1000, nchains::Integer = 4, seed::Integer = 1, ntasks::Integer = 1,
-			derived = identity, fit = nothing, kwargs...)
-		rng = Xoshiro(seed)
-		sims = [generate(rng) for _ in 1:S]
-		function one_sim(s)
-			truth, data = sims[s]
-			m = model(data)
-			frng = Xoshiro(seed + s)
-			res = try
-				if isnothing(fit)
-					r = dhmc_sample(m, t; ndraws, nchains, rng = frng, kwargs...)
-					(post = derived(posterior_df(r)), div = divergences(r), nch = nchains)
-				else
-					(post = derived(fit(m, t, frng)), div = 0, nch = 0)
-				end
-			catch err
-				err isa InterruptException && rethrow()
-				nothing
-			end
-			isnothing(res) && return NamedTuple[]
-			(; post, div, nch) = res
-			n = nrow(post)
-			keep = round.(Int, range(1, n; length = min(M, n)))
-			mr = nch > 1 ? maximum(v -> rhat(reshape(Float64.(post[!, string(v)]), :, nch)), vars) : NaN
-			rrng = Xoshiro(seed + 100_000 + s)
-			map(vars) do v
-				x = post[!, string(v)]
-				tv = truth[Symbol(v)]
-				(sim = s, variable = string(v), rank = sbc_rank(tv, x[keep]; rng = rrng),
-				 truth = tv, mean = mean(x), sd = std(x), divergent = div, max_rhat = mr)
-			end
-		end
-		results = Vector{Vector{NamedTuple}}(undef, S)
-		# the first fit runs alone, so the code is compiled once
-		S >= 1 && (results[1] = one_sim(1))
-		next = Threads.Atomic{Int}(2)
-		@sync for _ in 1:max(ntasks, 1)
-			Threads.@spawn while true
-				s = Threads.atomic_add!(next, 1)
-				s > S && break
-				results[s] = one_sim(s)
-			end
-		end
-		DataFrame(reduce(vcat, results; init = NamedTuple[]))
-	end
-end;
 
 # ╔═╡ 24a08a65-0639-5305-8f73-b17068f2b1ac
 md" ### 31.2 Developing the mixture submodel."
@@ -497,7 +405,6 @@ end
 # ╟─80f50ee0-8837-5b80-8068-3f5ef821606f
 # ╠═aaf21cf1-47a0-5886-973d-4af383c80614
 # ╟─6b630655-96a2-5ab5-8d91-46f2755e6aa9
-# ╠═63fdefd1-9583-526d-a335-535bf593c26f
 # ╟─24a08a65-0639-5305-8f73-b17068f2b1ac
 # ╟─89c61623-a773-58c9-b79e-8ce307721e9e
 # ╠═d0433e13-69d5-518e-8882-cbaed5b9ad85

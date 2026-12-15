@@ -92,7 +92,6 @@ All Stan programs of this chapter (`gpbf1.stan` to `gpbf8rhs.stan`) share one st
 begin
 	const SF = Distributions.SpecialFunctions
 	const FD = BayesianWorkflowDHMCPlutoSupport.ForwardDiff
-	diagSPD_EQ(alpha, rho, L, M) = alpha .* sqrt(sqrt(2π) * rho) .* exp.(-0.25 .* (rho * π / 2 / L)^2 .* (1:M) .^ 2)
 	# log(besselix(j, a)) = log(I_j(a)) - a and its derivative with respect to a. For large a
 	# besselix fails (AMOS error), and the asymptotic expansion of I_j is used.
 	function log_besselix_d(j, a::Float64)
@@ -120,8 +119,6 @@ begin
 		q = [alpha * sqrt(2 * exp(log_besselix(j, a))) for j in 1:J]   # exp(log(alpha) + 0.5 * (log(2) - a + log(I_j(a))))
 		[q; q]
 	end
-	PHI(M, L, x) = [sin(π / (2L) * (xi + L) * j) / sqrt(L) for xi in x, j in 1:M]
-	PHI_periodic(J, w0, x) = [[cos(w0 * xi * j) for xi in x, j in 1:J] [sin(w0 * xi * j) for xi in x, j in 1:J]]
 end;
 
 # ╔═╡ fe8c895c-9f92-52eb-b223-a9d14c05a56e
@@ -304,37 +301,11 @@ md"""
 """
 
 # ╔═╡ 4fe6d077-14cd-5a3a-bc3f-6be94703eb3c
-# Helper, candidate for the support package: a log density with a hand-written gradient.
-# f(θ) returns (log density, Dict of d/dθ); t is a NamedTuple transformation of asℝ, asℝ₊,
-# as(Vector, n) and as(Vector, asℝ₊, n) components.
+# the hand-written gradient for `ad = :manual` (`ManualGradient` of the support package)
 begin
 	const LDP = LogDensityProblems
-	function manual_logdensity_and_gradient(f, t, x)
-		all(isfinite, x) || return -Inf, zeros(length(x))
-		θ = TransformVariables.transform(t, x)
-		lp, g = f(θ)
-		G = Float64[]
-		for k in keys(θ)
-			tr = getfield(t, :inner)[k]
-			if tr isa TransformVariables.TVExp || tr isa TransformVariables.ArrayTransformation{<:TransformVariables.TVExp}
-				lp += sum(log, θ[k])                     # log Jacobian of exp
-				append!(G, g[k] .* θ[k] .+ 1)
-			else
-				append!(G, g[k])
-			end
-		end
-		isfinite(lp) || return -Inf, zeros(length(x))
-		lp, G
-	end
-	struct ManualGradient{L, F}
-		ℓ::L
-		f::F
-	end
-	LDP.capabilities(::Type{<:ManualGradient}) = LDP.LogDensityOrder{1}()
-	LDP.dimension(g::ManualGradient) = LDP.dimension(g.ℓ)
-	LDP.logdensity(g::ManualGradient, x) = LDP.logdensity(g.ℓ, x)
-	LDP.logdensity_and_gradient(g::ManualGradient, x) = manual_logdensity_and_gradient(g.f, g.ℓ.transformation, x)
 end;
+
 
 # ╔═╡ 221ba2e9-a9c3-50f4-83d0-ca4b8970161e
 # The gradient of the GPBirths log density (for these models only)
@@ -536,12 +507,9 @@ begin
 	end
 	short_warmup = default_warmup_stages(; init_steps = 20, middle_steps = 25, doubling_stages = 2, terminating_steps = 20)
 	function short_mcmc(m, t, inits; seed = 1, ndraws = 100, warmup_stages = short_warmup)
-		rng = Xoshiro(seed)
 		# a starting point may have more fields (e.g. a draw of a larger model): keep those of t
 		select_init(θ) = isnothing(θ) ? θ : (ks = keys(getfield(t, :inner)); NamedTuple{ks}(map(k -> θ[k], ks)))
-		rs = [dhmc_sample(m, t; ndraws, nchains = 1, ad = :manual, init = select_init(init), warmup_stages, rng) for init in inits]
-		BayesianWorkflowDHMCPlutoSupport.DHMCResult(t, first(rs).names, reduce(vcat, [r.chains for r in rs]),
-			reduce(vcat, [r.elapsed for r in rs]))
+		dhmc_sample_inits(m, t, select_init.(inits); rng = Xoshiro(seed), ndraws, ad = :manual, warmup_stages)
 	end
 	function runs(r)
 		ts = reduce(vcat, [c.tree_statistics for c in r.chains])

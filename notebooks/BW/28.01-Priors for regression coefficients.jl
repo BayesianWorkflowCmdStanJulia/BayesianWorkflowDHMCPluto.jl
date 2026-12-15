@@ -81,16 +81,6 @@ md"
 The coefficients get a flat prior (`scale_b = 0`), or independent normal priors with scale `scale_b`, in the first Stan program; the intercept and residual scale get brms' default Student-t priors.
 "
 
-# ╔═╡ c58e090f-71c2-4762-a086-d2366a58176d
-# Helpers, candidates for the support package:
-# the normal log density of a vector without its constant term (as Stan's `~`); `dot(r, r)`
-# keeps the automatic differentiation cheap (as in 12.03), and Stan's student_t_lpdf without
-# its constant term
-begin
-	normal_lpdf_sum(y, mu, sigma::Real) = (r = y .- mu; -dot(r, r) / (2 * sigma^2) - length(y) * log(sigma))
-	student_t_lpdf(x, nu, mu, s) = -(nu + 1) / 2 * log1p(((x - mu) / s)^2 / nu) - log(s)
-end;
-
 # ╔═╡ c66f5ce7-c679-4e8e-b221-47a9869ee7e2
 md"""###### The Stan program of the CmdStan notebook (`stan_normal`):
 ```stan
@@ -170,9 +160,6 @@ begin
 		post.R2 = v ./ (v .+ post.sigma .^ 2)
 		post
 	end
-	# the number of divergent transitions of all chains (as in 04)
-	divergences(r::DHMCResult) = count(ts -> DynamicHMC.is_divergent(ts.termination),
-		reduce(vcat, [c.tree_statistics for c in r.chains]))
 end;
 
 # ╔═╡ a5f8ceaa-72c4-463d-ab05-6f102e501993
@@ -676,7 +663,6 @@ end
 # ╟─ea851480-78fc-46dc-a305-a8699d396c80
 # ╟─08c46cb2-ab09-4f7e-9da6-62888681cfc6
 # ╟─b73cf995-2a8b-4fc8-a3ad-e5921402f681
-# ╠═c58e090f-71c2-4762-a086-d2366a58176d
 # ╟─c66f5ce7-c679-4e8e-b221-47a9869ee7e2
 # ╠═f49fa0eb-f13b-44bd-ace5-fda614be5139
 # ╠═893d12a7-1fca-476d-b9ce-860a8bcfb136

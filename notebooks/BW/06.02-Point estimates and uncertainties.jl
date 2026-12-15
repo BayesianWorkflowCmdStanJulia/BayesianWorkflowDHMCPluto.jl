@@ -133,7 +133,6 @@ t_logistic_3 = as((a = asℝ, b = asℝ₊));
 md" ##### Helper: mean, sd and central 90% interval of the draws, the columns of the CmdStan notebook's `fit_summary`."
 
 # ╔═╡ 9c783bdc-10ba-4b73-b1d5-aa4c9c102364
-# Helper, candidate for the support package
 summary_90(post, pars) = DataFrame(name = string.(pars),
 	Mean = [mean(post[!, p]) for p in pars], StdDev = [std(post[!, p]) for p in pars],
 	var"5%" = [quantile(post[!, p], 0.05) for p in pars], var"95%" = [quantile(post[!, p], 0.95) for p in pars]);

@@ -150,30 +150,6 @@ begin
 		sum(x -> logpdf(Normal(0, 1), x), xangle) + sum(x -> logpdf(Normal(0, 0.5), x), yangle)
 end;
 
-# ╔═╡ 166eeb36-2ee4-49ef-9244-2cc3f405049c
-begin
-	# Helper, candidate for the support package.
-	# Stan's default initial values: every parameter drawn uniformly on (-2, 2) on the
-	# unconstrained scale; the values in `fixed` replace the drawn ones.
-	stan_init(rng, t; fixed...) =
-		merge(TransformVariables.transform(t, 4 .* rand(rng, TransformVariables.dimension(t)) .- 2), values(fixed))
-	# Helper, candidate for the support package.
-	# One chain from each initial value in `inits` (Stan's `init` with a vector of NamedTuples),
-	# combined in one result.
-	function dhmc_sample_inits(model, t, inits; rng = Random.default_rng(), kwargs...)
-		rs = [dhmc_sample(model, t; nchains = 1, rng, init, kwargs...) for init in inits]
-		BayesianWorkflowDHMCPlutoSupport.DHMCResult(t, rs[1].names, reduce(vcat, [r.chains for r in rs]),
-			reduce(vcat, [r.elapsed for r in rs]))
-	end
-	# Helper, candidate for the support package.
-	# The log density (with the log Jacobian, the analogue of Stan's lp__ up to a constant) of each draw,
-	# chains stacked as in `posterior_df(r)`.
-	function lp_draws(r, model)
-		ℓ = TransformedLogDensity(r.transformation, model)
-		[LogDensityProblems.logdensity(ℓ, q) for ch in r.chains for q in eachcol(ch.posterior_matrix)]
-	end
-end;
-
 # ╔═╡ d4113aa6-0e8b-4bc4-a018-a31a88419160
 md"
 The covariate models have the same label switching as the basic HMM: with the book's initial values, 4 chains of the covariate model had ``\hat{R}`` of 1.7 for ``\mu`` and ``\beta`` in the CmdStan notebook, and one chain of the varying-intercept model got stuck in warmup. Here all chains start with the same labeling: at the relabeled posterior means of the basic HMM (fitted without generated quantities), with the intercepts at the logits of its off-diagonal transition probabilities and the other coefficients at 0.
@@ -905,7 +881,6 @@ end
 # ╠═69f5a8d3-ba1f-44e0-a01a-5585aaace308
 # ╟─e8e5bc75-d036-4968-82c3-759f74745695
 # ╠═b21efff6-fc91-41ee-9ed0-9a11cde9da49
-# ╠═166eeb36-2ee4-49ef-9244-2cc3f405049c
 # ╟─d4113aa6-0e8b-4bc4-a018-a31a88419160
 # ╟─660f1098-c7ad-4efc-8e16-20b7252614d8
 # ╠═74b39097-ae53-4590-b6f7-edc15e7d8f42

@@ -35,19 +35,6 @@ Chapter 5 has code in several sections, so it is split over several notebooks. T
 The Stan programs of the CmdStan notebook are shown as Stan code, each followed by its DynamicHMC.jl translation. The Stan programs themselves run in the comparison section at the end of the notebook (set `BWP_STAN=true`).
 """
 
-# ╔═╡ f5a0d070-4148-4b6e-a646-20ce191459b2
-# Helper, candidate for the support package: mean, sd and 5%, 50%, 95% quantiles of
-# the draws of the parameters `pars` (`:b` selects `b.1`, `b.2`, …), the columns of
-# CmdStan's summary that the CmdStan notebooks show with `fit_summary`.
-function post_summary(post::DataFrame, pars)
-	cols = filter(n -> any(p -> n == string(p) || startswith(n, string(p) * "."), pars), names(post))
-	DataFrame(:name => cols,
-		:Mean => [mean(post[!, c]) for c in cols], :StdDev => [std(post[!, c]) for c in cols],
-		Symbol("5%") => [quantile(post[!, c], 0.05) for c in cols],
-		Symbol("50%") => [quantile(post[!, c], 0.5) for c in cols],
-		Symbol("95%") => [quantile(post[!, c], 0.95) for c in cols])
-end;
-
 # ╔═╡ a823cd75-b5a3-44d0-8148-1cd79a7b88a9
 md" ### 5.1 Choosing an initial model."
 
@@ -737,7 +724,6 @@ end
 # ╟─2d689b4d-f960-42df-8be1-48df5850d7ab
 # ╠═9de8f52f-2203-47dd-a8ea-6683f931a3d4
 # ╟─aec72d11-6118-42b4-9b10-7a2999bc7d65
-# ╠═f5a0d070-4148-4b6e-a646-20ce191459b2
 # ╟─a823cd75-b5a3-44d0-8148-1cd79a7b88a9
 # ╟─c5ff0fe3-13c7-4799-aa9b-e2b1954aa3c1
 # ╠═ce007d20-c0ce-4a30-94e7-f859a1d0feb2

@@ -173,18 +173,6 @@ begin
 	end
 end;
 
-# ╔═╡ 946afe8e-9113-4f7e-8447-219fd0b89335
-# Helper, copied from 04-Introduction to workflow
-begin
-	"""
-	    divergences(r::DHMCResult)
-
-	The number of divergent transitions of all chains.
-	"""
-	divergences(r::DHMCResult) = count(ts -> DynamicHMC.is_divergent(ts.termination),
-		reduce(vcat, [c.tree_statistics for c in r.chains]))
-end;
-
 # ╔═╡ 55b57c72-8b8c-48c2-ba39-1ff4cb2c227e
 md"
 The nonparametric mixing check of the book: for each chain the central 80% interval, and its coverage of the draws of the other chains combined (about 80% at convergence).
@@ -365,7 +353,6 @@ end
 # ╟─cf8c7623-41eb-4dc8-850b-c23e84c62e87
 # ╠═8801d5e4-d10c-4958-8cf3-c2229972b320
 # ╠═76c79f17-6a24-4c4f-b2a2-87be8bbb14c3
-# ╠═946afe8e-9113-4f7e-8447-219fd0b89335
 # ╟─55b57c72-8b8c-48c2-ba39-1ff4cb2c227e
 # ╠═41837488-0330-4197-8bdc-e82fce1ddd11
 # ╟─b3cdc6d3-5a1e-4c4f-abb3-3d74f0f090a7

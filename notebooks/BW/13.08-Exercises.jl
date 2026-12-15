@@ -35,30 +35,6 @@ Exercises of Section 13.7: integrating out the local parameters of a hierarchica
 The CmdStan notebook fits the models with Stan, and uses Stan's optimizer and Laplace method for the maximum likelihood estimates of exercise 13.2(a) and the normal approximation of exercise 13.4. Here the models are DynamicHMC.jl translations; the optimizer and the normal approximation are `dhmc_quap` (Optim.jl's L-BFGS and the inverse negative Hessian at the mode). The Stan programs are shown as Stan code, each followed by its DynamicHMC.jl translation; they run in the comparison section at the end (set `BWP_STAN=true`).
 """
 
-# ╔═╡ 42e9fbed-09db-5d3c-97b1-40db99d2b5b6
-# Helpers, candidates for the support package (copied from notebooks 04 and 05.01)
-begin
-	"""
-	    divergences(r::DHMCResult)
-
-	The number of divergent transitions of all chains.
-	"""
-	divergences(r::DHMCResult) = count(ts -> DynamicHMC.is_divergent(ts.termination),
-		reduce(vcat, [c.tree_statistics for c in r.chains]))
-
-	# Mean, sd and 5%, 50%, 95% quantiles of the draws of the parameters `pars` (`:b`
-	# selects `b.1`, `b.2`, …), the columns of CmdStan's summary that the CmdStan
-	# notebooks show with `fit_summary`.
-	function post_summary(post::DataFrame, pars)
-		cols = filter(n -> any(p -> n == string(p) || startswith(n, string(p) * "."), pars), names(post))
-		DataFrame(:name => cols,
-			:Mean => [mean(post[!, c]) for c in cols], :StdDev => [std(post[!, c]) for c in cols],
-			Symbol("5%") => [quantile(post[!, c], 0.05) for c in cols],
-			Symbol("50%") => [quantile(post[!, c], 0.5) for c in cols],
-			Symbol("95%") => [quantile(post[!, c], 0.95) for c in cols])
-	end
-end;
-
 # ╔═╡ 2f85790d-4474-5e6e-a227-df8707d089db
 md" ### Exercise 13.1: one observation per group."
 
@@ -704,7 +680,6 @@ end
 # ╟─dd6d7e82-388f-5940-8059-e277c4f7fd83
 # ╠═d2d0c60a-8022-5fe9-bf80-56c0e5571d94
 # ╟─5426f6fd-4d3c-520b-bf97-84cfbff443f2
-# ╠═42e9fbed-09db-5d3c-97b1-40db99d2b5b6
 # ╟─2f85790d-4474-5e6e-a227-df8707d089db
 # ╟─eeb40590-f8ed-5e95-b1a5-2552693d6133
 # ╠═9ebd068d-9f0f-5789-9029-193f9e708407

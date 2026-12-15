@@ -61,24 +61,6 @@ end;
 coverage(draws, truth) = (cover_50 = mean([quantile(draws[:, j], 0.25) <= truth[j] <= quantile(draws[:, j], 0.75) for j in eachindex(truth)]),
 	cover_95 = mean([quantile(draws[:, j], 0.025) <= truth[j] <= quantile(draws[:, j], 0.975) for j in eachindex(truth)]));
 
-# ╔═╡ 26dda801-16a7-b996-9dcf-a5e3b2ca0feb
-# Helper (as in notebook 12.03): the normal log density of a vector, up to a constant
-# (as Stan's `~` statement); `dot(r, r)` keeps the automatic differentiation cheap.
-normal_lpdf_sum(y, mu, sigma::Real) = (r = y .- mu; -dot(r, r) / (2 * sigma^2) - length(y) * log(sigma));
-
-# ╔═╡ 6dfd3217-bb62-5dfb-cf02-9d8042a75d6d
-# Helper, candidate for the support package: mean, sd and 5%, 50%, 95% quantiles of
-# the draws of the parameters `pars` (`:b` selects `b.1`, `b.2`, …), the columns of
-# CmdStan's summary that the CmdStan notebooks show with `fit_summary`.
-function post_summary(post::DataFrame, pars)
-	cols = filter(n -> any(p -> n == string(p) || startswith(n, string(p) * "."), pars), names(post))
-	DataFrame(:name => cols,
-		:Mean => [mean(post[!, c]) for c in cols], :StdDev => [std(post[!, c]) for c in cols],
-		Symbol("5%") => [quantile(post[!, c], 0.05) for c in cols],
-		Symbol("50%") => [quantile(post[!, c], 0.5) for c in cols],
-		Symbol("95%") => [quantile(post[!, c], 0.95) for c in cols])
-end;
-
 # ╔═╡ b5d6a517-71a1-2a2e-e400-773fb662b22e
 md"""
 ###### The Stan program (`ratings_3`):
@@ -350,8 +332,6 @@ end
 # ╟─99ebfbd8-47bc-32ca-7252-d449cb4d3e62
 # ╠═209f1116-bc5d-088f-79ac-f34b6f66a17b
 # ╠═b87268df-85e6-64f4-8602-632d0115d234
-# ╠═26dda801-16a7-b996-9dcf-a5e3b2ca0feb
-# ╠═6dfd3217-bb62-5dfb-cf02-9d8042a75d6d
 # ╟─b5d6a517-71a1-2a2e-e400-773fb662b22e
 # ╠═4d564c23-b3f5-b9b2-9ff2-1f508ed3b799
 # ╟─eba3ca79-a2ae-c79b-58ce-9ac7dea9dde3

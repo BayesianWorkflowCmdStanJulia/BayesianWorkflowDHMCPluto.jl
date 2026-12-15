@@ -253,17 +253,6 @@ end;
 # ╔═╡ 5bb8d1d7-60a1-45dd-9dad-ae89ad9e259d
 md" (c) The fit (36 parameters for the 16 age bins), with the hand-written gradient:"
 
-# ╔═╡ cc54fe4c-5652-4df3-be49-be5fa8b94bbe
-# Helper, copied from 05.01-Initial models and assumptions
-function post_summary(post::DataFrame, pars)
-	cols = filter(n -> any(p -> n == string(p) || startswith(n, string(p) * "."), pars), names(post))
-	DataFrame(:name => cols,
-		:Mean => [mean(post[!, c]) for c in cols], :StdDev => [std(post[!, c]) for c in cols],
-		Symbol("5%") => [quantile(post[!, c], 0.05) for c in cols],
-		Symbol("50%") => [quantile(post[!, c], 0.5) for c in cols],
-		Symbol("95%") => [quantile(post[!, c], 0.95) for c in cols])
-end;
-
 # ╔═╡ 3a3d9e80-1ea0-4f3b-8c31-72a80afd76a2
 begin
 	gp_data(a) = (J = length(a.ages), x = (a.ages .- 50) ./ 10, n = a.n, y = a.y)
@@ -351,28 +340,6 @@ With the hand-written gradient MCMC takes a few minutes (with ForwardDiff it wou
 
 # ╔═╡ 37901711-467e-470a-afec-c3cd11c1bfd6
 import Optim
-
-# ╔═╡ ee870b2e-b881-466d-99f4-62752c0dd799
-# Helper, candidate for the support package: a Laplace approximation on the
-# unconstrained scale of `t` (Stan's `laplace` with `jacobian = true`), using the
-# gradient of `ad`; the Hessian by central differences of the gradient.
-function dhmc_laplace(model, t; ad = :ForwardDiff, ndraws = 4000, rng = Random.default_rng(), h = 1e-5)
-	∇ℓ = BayesianWorkflowDHMCPlutoSupport.ADgradient(ad, TransformedLogDensity(t, model))
-	grad(x) = LogDensityProblems.logdensity_and_gradient(∇ℓ, x)[2]
-	f(x) = -LogDensityProblems.logdensity(∇ℓ, x)
-	g!(G, x) = (G .= .-grad(x))
-	res = Optim.optimize(f, g!, zeros(TransformVariables.dimension(t)), Optim.LBFGS(),
-		Optim.Options(iterations = 10_000))
-	x̂ = Optim.minimizer(res)
-	d = length(x̂)
-	H = reduce(hcat, [(grad(x̂ .+ h .* (1:d .== i)) .- grad(x̂ .- h .* (1:d .== i))) ./ 2h for i in 1:d])
-	Σ = inv(Symmetric(-(H + H') / 2))
-	X = rand(rng, MvNormal(x̂, Σ), ndraws)
-	θs = [TransformVariables.transform(t, x) for x in eachcol(X)]
-	names = BayesianWorkflowDHMCPlutoSupport.flat_names(first(θs))
-	vals = reduce(hcat, BayesianWorkflowDHMCPlutoSupport.flat_values.(θs))
-	(post = DataFrame(permutedims(vals), names), converged = Optim.converged(res))
-end;
 
 # ╔═╡ 3395c290-dfbb-45cb-a21a-2cda322e7173
 begin
@@ -602,7 +569,6 @@ end
 # ╟─f5a20911-efa0-40a3-97dd-1d8528d0525d
 # ╠═9740346c-9d30-4bb8-8476-c9f635bb3fad
 # ╟─5bb8d1d7-60a1-45dd-9dad-ae89ad9e259d
-# ╠═cc54fe4c-5652-4df3-be49-be5fa8b94bbe
 # ╠═3a3d9e80-1ea0-4f3b-8c31-72a80afd76a2
 # ╟─a4c0e7a7-52cc-4d31-8ae5-e2798c3b59d6
 # ╠═dc6dcfe7-f317-47f0-8fff-08465ed35207
@@ -615,7 +581,6 @@ end
 # ╠═4d54fb7b-2519-480d-8569-de8199f8d33a
 # ╟─d84aec42-4d8b-414e-a6b2-6a412ffb501e
 # ╠═37901711-467e-470a-afec-c3cd11c1bfd6
-# ╠═ee870b2e-b881-466d-99f4-62752c0dd799
 # ╠═3395c290-dfbb-45cb-a21a-2cda322e7173
 # ╟─b771a883-090b-448d-97be-cabc3e1db71b
 # ╠═12feda48-824a-480e-98bb-f03fe59a8748

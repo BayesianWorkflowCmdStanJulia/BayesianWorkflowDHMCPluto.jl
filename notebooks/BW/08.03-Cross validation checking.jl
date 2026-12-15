@@ -171,18 +171,6 @@ md"
 vcat([insertcols!(dhmc_summary(select(c.post, intersect(["mu", "sigma_a", "phi"], names(c.post)))), 1, :model => c.label)
 	for c in checks]...)
 
-# ╔═╡ 951816e4-1cee-44a9-8d4a-07fcef27645c
-function pit_ecdf!(ax, pit; difference = false, prob = 0.95)
-	z, lo, hi = pit_ecdf_band(length(pit); prob)
-	F = [mean(pit .<= zi) for zi in z]
-	off = difference ? z : zero(z)
-	band!(ax, z, lo .- off, hi .- off; color = (:grey, 0.3))
-	difference ? hlines!(ax, [0]; color = :black, linestyle = :dash) :
-		lines!(ax, [0, 1], [0, 1]; color = :black, linestyle = :dash)
-	lines!(ax, z, F .- off; color = all(lo .<= F .<= hi) ? :blue : :red, linewidth = 2)
-	all(lo .<= F .<= hi)
-end;
-
 # ╔═╡ 1cbb2c94-2282-40ab-972f-e830298629aa
 let
 	f = Figure(; size = (1000, 750))
@@ -309,7 +297,6 @@ end
 # ╠═e4268014-fc54-4991-a21f-7e1c77f32949
 # ╟─e53f784c-6114-4f8b-9a6f-20bb669f998c
 # ╠═bde3a507-0bba-438d-a611-857ca4a0d02a
-# ╠═951816e4-1cee-44a9-8d4a-07fcef27645c
 # ╠═1cbb2c94-2282-40ab-972f-e830298629aa
 # ╟─5d453ebd-963e-4c19-9c0c-0d4d16ca4d0c
 # ╟─c6bda19f-d2e7-4189-a633-847836e1d50e

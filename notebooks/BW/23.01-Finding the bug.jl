@@ -85,7 +85,6 @@ md"""
 
 # ╔═╡ 19e08d6e-729d-4a53-81c7-50eaa2384880
 begin
-	student_t_lpdf(y, nu, mu, sigma) = -(nu + 1) / 2 * log1p(((y - mu) / sigma)^2 / nu) - log(sigma)
 	function wc_post(r)
 		post = posterior_df(r)
 		for j in eachindex(prior_score)
