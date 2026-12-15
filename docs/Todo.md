@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 54 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 59 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -35,11 +35,11 @@ Open points:
 | 08.04-Influence of individual data points | [x] 2 models (3 fits), compared with Stan (largest \|z\| 0.04); elpd difference 16.29 ± 4.44, book 16.4 ± 4.4 |
 | 08.05-Influence of likelihood and prior information | [x] 2 models (3 fits), compared with Stan (largest \|z\| 0.06); sleep study slope 11.35 (weak prior) against 2.31 (narrow prior), the prior-data conflict of Figure 8.11 |
 | 08.06-Exercises | [x] 7 models (8 fits), compared with Stan (largest \|z\| 0.05); a prior worth 56 NBA games (33, 88); three fits use 4000 draws per chain |
-| 09.03-Visualizing models in relation to each other | [ ] not yet translated |
-| 09.04-Model selection using predictive performance | [ ] not yet translated |
-| 09.06-Stacking and predictive model averaging | [ ] not yet translated |
-| 09.07-Model expansion | [ ] not yet translated |
-| 09.08-Exercises | [ ] not yet translated |
+| 09.03-Visualizing models in relation to each other | [x] 4 models (12 fits), compared with Stan (largest \|z\| 0.08); PATE -0.02, -0.29, -0.29, -0.30 for models 1-4, as in Figure 9.1 |
+| 09.04-Model selection using predictive performance | [x] 14 models (plus 19 exact LOO refits), compared with Stan (largest \|z\| 0.10); milk M4 vs M1 4.0 ± 2.5 (book 4.2 ± 2.4), sleep M3 vs M3t -39.8 ± 13.1 (book -41.7 ± 13.4), roaches M2 vs M3 -22.5 ± 6.7 (book -23.0 ± 6.9) |
+| 09.06-Stacking and predictive model averaging | [x] 4 models, compared with Stan (largest \|z\| 0.04); milk elpd_loo of M4 -21.3, stacking weight of M4 1.00 |
+| 09.07-Model expansion | [x] 4 models, compared with Stan (largest \|z\| 0.07); M3t nu median 2.5 (90% 1.6, 4.0) |
+| 09.08-Exercises | [x] 6 models, compared with Stan (largest \|z\| 0.07); pk two vs one compartment +1.8 ± 1.7; the ODEs solved in closed form |
 | 10.01-Degenerate analyses | [x] no Stan models, ported (the simulations are not in the book) |
 | 10.05-Simulated-data experimentation | [x] 2 models, compared with Stan (largest \|z\| 0.10: sigma of the flat-prior model, infinite variance); hot hand 46/54, 57/43, 49/51 % as the book; least squares y = 49.4 + 1.5x; b 0.03 (sd 0.20), book 0.02 (0.20) |
 | 10.06-Exercises | [x] no Stan models, ported (no answers in the book) |
@@ -232,3 +232,13 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * `ratings_1.stan` in the book's repository has no prior on sigma_y; the notebooks use the normal(0, 2.5) prior printed in the book.
 * 16.02 uses ForwardDiff (ReverseDiff was slower for these 41 parameters); DynamicHMC takes 14 s against Stan's 2.3 s of chain time. 16.03 (144 parameters) uses ReverseDiff with a vectorized log density.
 * `normal_lpdf_sum` (from 12.03) is now used in many notebooks: a good candidate for the support package.
+
+### Chapter 9: Model comparison and model selection
+
+* Book (09.04): milk M2, M3, M4 against M1 -0.70 ± 0.56, 0.09 ± 1.22, 4.04 ± 2.47 (book -0.6 ± 0.6, 0.3 ± 1.2, 4.2 ± 2.4); sleep M2 and M1 against M3 -14.4 ± 9.8 and -79.4 ± 20.5 (book -12.7 ± 9.8 and -77.8 ± 20.9); t models M3, M2t, M1t against M3t -39.8 ± 13.1, -45.4 ± 8.7, -119.2 ± 15.9 (book -41.7 ± 13.4, -45.4 ± 8.5, -119.1 ± 15.9); roaches M2 and M1 against M3 -22.5 ± 6.7 and -4639 ± 688 (book -23.0 ± 6.9 and -4633 ± 685).
+* Deviation (09.04): roaches M4 against M3 is 6.7 ± 3.1, book 2.4 ± 3.0; a B-spline replaces brms' thin-plate spline, so it is a different model, and the CmdStan notebook gets the same 6.9 ± 3.1.
+* 09.04 does exact LOO refits for all observations with Pareto k > 0.7: 3 for sleep M3, 15 for roaches M1 (16 with CmdStan), 1 each for roaches M2-M4. The roaches refits start at the full-data posterior means, because a zero-inflated refit chain could hang in warmup at maximum tree depth.
+* 09.03, the sleep M2/M2t models of 09.04 and all 09.07 models use 2000 draws per chain (CmdStan 1000): the intercept and the mean of the varying intercepts are strongly correlated (bulk ESS about 500), and with 1000 draws |z| reached 0.13-0.22.
+* 09.08: the project has no ODE package; the pharmacokinetic ODEs are solved in closed form (`pk_amounts`, agrees with a fine RK4 solution to about 12 digits). DynamicHMC takes 0.2 s against 17-29 s of Stan chain time.
+* 09.04 failed three times under `runtests.jl` on the heavily loaded machine without a Julia error (probably killed from outside), then passed (464 s); it runs alone without problems. `runtests.jl` keeps no log for such failures.
+* Candidate helpers for the support package: `post_means(post, t)` (posterior means as `init`), `fit_loo` and `reloo` (LOO with exact refits).
