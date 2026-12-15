@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 68 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 72 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -79,10 +79,10 @@ Open points:
 | 17.02-Priors for linear multilevel models | [x] 2 models, compared with Stan (largest \|z\| 0.07); fit4 sd 31.8 / 7.14, cor 0.21, slope 11.26, sigma 25.93; book 31.72 / 7.25, 0.21, 11.26, 25.93 |
 | 17.03-Priors for generalized linear multilevel models | [x] 4 models, compared with Stan (largest \|z\| 0.06); fit5 sd 0.128 / 0.023, cor 0.03, b0 5.586, sigma 0.079; book 0.13 / 0.02, 0.04, 5.59, 0.08; fit_ln2 b0 5.59 against the book's 5.53 (unfiltered data) |
 | 17.04-Model checking | [x] 6 models (plus 7 LOO refits), compared with Stan (largest \|z\| 0.07); elpd_diff fit4 vs fit5 -11.7 (4.7), fit4 vs fit4t -39.8 (13.3), fit4t vs fit4lt -3.4 (2.3); book -10.6 (4.1), -38.7 (12.5), -3.7 (2.2) |
-| 18.01-Initial models | [ ] not yet translated |
-| 18.02-Model extension and sensitivity analysis | [ ] not yet translated |
-| 18.03-Model refinement and treatment effect | [ ] not yet translated |
-| 18.04-Sensitivity to the data model and predictive performance | [ ] not yet translated |
+| 18.01-Initial models | [x] 3 models, compared with Stan (largest \|z\| 0.14: the binomial model's z, low ESS in both samplers); fit_binomial against normal -301.0 (118.1), book -304.8 (118.5) |
+| 18.02-Model extension and sensitivity analysis | [x] 4 models, compared with Stan (largest \|z\| 0.14, the binomial model again); fit_normal against beta-binomial -538.6 (33.5), book -538.5 (33.5) |
+| 18.03-Model refinement and treatment effect | [x] 2 models, compared with Stan (largest \|z\| 0.09); fit_betabinomial2 -31.9 (9.9), book -34.3 (9.9); P(difference <= 0 at week 12) 0.91, book 0.90; P(smaller expected use) 0.99, book 0.99 |
+| 18.04-Sensitivity to the data model and predictive performance | [x] 5 models, compared with Stan (largest \|z\| 0.13: betabinomial3b Intercept, ESS about 450 in both samplers); fit_normal2b -273.0 (23.7), book -269.4 (23.6); 2b against 3b -1.0 (3.0), book -0.9 (2.3) |
 | 19.01-A test with uncertain sensitivity and specificity | [x] 2 models, compared with Stan (largest \|z\| 0.01); shortest 95% interval of pi (0.001, 0.018), book (0, 1.8%); classical estimate 0.013 (se 0.003), as the book |
 | 19.02-Hierarchical model for varying testing conditions | [x] 2 models, compared with Stan (largest \|z\| 0.03); pi 0.016 (0.000, 0.097) and 0.013 (0.001, 0.021), book 0.016 (0.000, 0.160) and 0.013 (0.001, 0.021); the other Figure 19.3 entries match |
 | 19.03-Prior sensitivity analysis | [x] 55 fits, compared with Stan at tau = (0.5, 0.5) and (1, 1) (largest \|z\| 0.12: pi at (1, 1), an undetermined right tail; the median agrees); median of pi insensitive to tau, interval sensitive, as in the book |
@@ -263,3 +263,12 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 19.03: the log density is written as scalar loops; the broadcast version allocated about 100 times more and crashed Julia 1.13 twice inside garbage collection.
 * 19.04: the simulated data differ from the book's (R) data; the book reports no numbers for this fit.
 * Candidate helpers for the support package: `spin` (shortest posterior interval), `powerscale_dens`, `halfnormal(s)`.
+
+### Chapter 18: Cannabis use
+
+* Book: 18.01 fit_binomial against normal -301.0 (118.1), book -304.8 (118.5); 18.02 fit_normal against beta-binomial -538.6 (33.5), book -538.5 (33.5); 18.03 fit_betabinomial2 -31.9 (9.9), book -34.3 (9.9), P(difference <= 0 at week 12) 0.906 (book 90%), P(smaller expected use) 0.9915 (book 99%); 18.04 fit_normal2b -273.0 (23.7) and fit_normal2c -153.1 (17.0), book -269.4 (23.6) and -152.9 (17.1); betabinomial2b against 3b -1.0 (3.0), book -0.9 (2.3), CmdStan -3.0 (2.8); P(smaller absolute LOO error with group) 0.94, book 95%.
+* The binomial model of 18.01 and 18.02 reaches \|z\| 0.14 on the z's and sd_id, and 18.04 0.13 (betabinomial3b Intercept): in both samplers the bulk ESS is only 80-500 (Intercept and z are strongly correlated), so the Monte Carlo error of z is about 0.1. The notebooks say so.
+* 18.02 power scaling: every parameter is flagged as a possible prior-data conflict; with CmdStan the last interaction is flagged as prior sensitivity only (its prior shift is 0.27 here). With wider priors only phi stays flagged, as with CmdStan (the book flags nothing).
+* One `CannabisUse` model serves all fits, as one Stan program does; ReverseDiff with a compiled tape and vectorized likelihoods; the beta-binomial is written with `loggamma` (7 times faster gradients than `logpdf(BetaBinomial)`).
+* LOO refits (Pareto k > 0.7) run 2 chains of 500 draws after a shorter warmup, started at the full-data posterior means (CmdStan 4 of 1000).
+* Candidate helpers for the support package: `beta_binomial_logit_lpmf` (loggamma kernel), `draws_nt(r)`.
