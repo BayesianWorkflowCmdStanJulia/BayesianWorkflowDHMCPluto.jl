@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 91 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 94 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -109,9 +109,9 @@ Open points:
 | 27.02-Gaussian process models and the inference workflow | [ ] not yet translated |
 | 27.03-Special days and priors for the day-of-year effects | [ ] not yet translated |
 | 27.04-The final model | [ ] not yet translated |
-| 28.01-Priors for regression coefficients | [ ] not yet translated |
-| 28.02-Marginal posteriors and model checking | [ ] not yet translated |
-| 28.03-Projection predictive variable selection | [ ] not yet translated |
+| 28.01-Priors for regression coefficients | [x] 3 models (5 fits), compared with Stan (largest \|z\| 0.11: a horseshoe local scale lambda with a Cauchy-like posterior tail; 0.06 otherwise); flat prior R2 0.28, LOO-R2 0.14 (book 0.32, 0.19, as with CmdStan); R2D2 better than the wide normal prior with probability 0.90 (book 0.94) |
+| 28.02-Marginal posteriors and model checking | [x] 1 model, compared with Stan (largest \|z\| 0.05); Bayesian R2 0.21; Medu/Fedu posterior correlation -0.59 with little mass near (0, 0), as in Figure 28.5 |
+| 28.03-Projection predictive variable selection | [x] 1 model (2 fits), compared with Stan (largest \|z\| 0.07); Portuguese R2 0.34, LOO-R2 0.31 (book 0.31, 0.27; CmdStan as here); suggested sizes math 6, Portuguese 8 (book 4 and 7, CmdStan 6 and 7) |
 | 29.01-Fitting and understanding the model | [ ] not yet translated |
 | 29.02-Non-centered parameterizations | [ ] not yet translated |
 | 29.03-Centered parameterization and comparison to lme4 | [ ] not yet translated |
@@ -321,3 +321,11 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * Model 8 uses 2000 draws per chain in both samplers (with 1000, sigma_epsilon reached \|z\| 0.17, ESS about 600). Residuals that are constant over the draws are left out of the comparison.
 * Run directly with `include`, 25.02 crashed Julia 1.13 in a parallel GC thread 3 times out of 4, also with allocation-free log densities; under the test runner and collect.jl it ran every time. The same GC crash showed up in 12.06, 14.07 and 19.03.
 * Candidate helpers for the support package: `optim_init` (Pathfinder stand-in), `gauss_legendre` with a windowed `integrate_1d` stand-in, `add_draws!`.
+
+### Chapter 28: Student grades
+
+* Book: 28.01 flat prior Bayesian R2 0.28 and LOO-R2 0.14 (book 0.32 and 0.19, as with CmdStan; the difference comes from the data file); Pr(R2D2 better than the wide normal prior) 0.90, book 0.94; 28.02 Medu/Fedu posterior correlation -0.59 with little mass near (0, 0), as in Figure 28.5; 28.03 Portuguese Bayesian R2 0.34 and LOO-R2 0.31 (book 0.31 and 0.27, CmdStan as here).
+* 28.01: the LOO comparison of the priors puts the scaled normal prior 0.5 (1.2) ahead of R2D2; the book has R2D2 first; the difference is within its standard error. The horseshoe's local scales lambda of irrelevant predictors have a Cauchy-like posterior tail, so their means vary from run to run (\|z\| up to 0.11); b, tau and R2 agree.
+* 28.03: the validated search suggests 8 predictors for Portuguese (book and CmdStan 7); at size 7 the elpd difference is -6.0 (SE 5.1), so the choice is borderline. Math: size 6, as with CmdStan (book 4). `loo_varsel` runs its folds one after another, not on threads.
+* All models use ReverseDiff (3-10 times faster than ForwardDiff for the horseshoe and R2D2); no divergences.
+* Julia 1.13 failed twice in extra runs of 28.03 (once a type-inference error and a hang, once a segfault in a ReverseDiff fit); the test and collect runs passed. 28.03 may occasionally fail in CI.
