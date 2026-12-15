@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 45 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 51 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -66,12 +66,12 @@ Open points:
 | 14.05-Exercises | [ ] not yet translated |
 | 14.06-Exercises, SBC for the bioassay model | [ ] not yet translated |
 | 14.07-Exercises, SBC for the exam model | [ ] not yet translated |
-| 15.01-Writing code for single or multiple uses | [ ] not yet translated |
-| 15.02-Version control | [ ] not yet translated |
-| 15.03-Testing as you go | [ ] not yet translated |
-| 15.04-Making it essentially reproducible | [ ] not yet translated |
-| 15.05-Making it readable and maintainable | [ ] not yet translated |
-| 15.06-Exercises | [ ] not yet translated |
+| 15.01-Writing code for single or multiple uses | [x] 3 models, compared with Stan (largest \|z\| 0.05); the book has no code or numbers; exam mu 59.7 (sd 2.5), the single-use and general fits identical draw for draw |
+| 15.02-Version control | [x] 2 models, compared with Stan (largest \|z\| 0.07); the git demo versions the Julia model source in a temporary repository |
+| 15.03-Testing as you go | [x] no models; ported with the DynamicHMC support package |
+| 15.04-Making it essentially reproducible | [x] 1 model, compared with Stan (largest \|z\| 0.03); the same seed gives identical draws; spread of the mean over 5 seeds 0.013 (posterior sd 0.33); records Julia and DynamicHMC package versions |
+| 15.05-Making it readable and maintainable | [x] 4 models, compared with Stan (largest \|z\| 0.05); shared Julia functions replace the Stan functions block |
+| 15.06-Exercises | [x] 5 models, compared with Stan (largest \|z\| 0.03); the bimodal flagged and rewritten models compared on sigma and \|mu\|; pedantic-mode warnings only in the comparison section |
 | 16.01-Model for two movies | [ ] not yet translated |
 | 16.02-Extending the model to J movies | [ ] not yet translated |
 | 16.03-Item-response model for raters and movies | [ ] not yet translated |
@@ -218,3 +218,9 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * `normal_lpdf_sum` uses `dot(r, r)` in place of `sum(abs2, r)`: about 10 times faster under ReverseDiff.
 * 12.07 runs 747 s with the Stan comparison (the failing sum-of-exponentials fits and the wide-prior runs dominate); each Stan program is compiled once and relabeled.
 * Candidate helpers for the support package: `diagnostics(r, vars)`, `divergent_draws(r)`, `dhmc_sample_stan_inits` (Stan-like initial values, redraws non-finite starts, catches failing chains), `normal_lpdf_sum` (dot version), `relabel(res, label)`.
+
+### Chapter 15: Statistical modeling as software development
+
+* The book's chapter has no code and no numbers; the notebooks illustrate it, and their results match the CmdStan notebooks.
+* 15.05: the opaque oxygen model needs an explicit `s > 0 || return -Inf`, because Julia's `log` throws where Stan rejects the proposal.
+* 15.06: exercise 15.4 (pedantic mode) is Stan-only; its warnings run in the comparison section, and the text gives the DynamicHMC counterpart of each pattern. The flagged and rewritten models are bimodal in mu, with each chain staying in its starting mode (3 of 4 chains positive in DynamicHMC, 1 of 4 in Stan), so they are compared on sigma and \|mu\|.
