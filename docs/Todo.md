@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 101 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 105 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -101,10 +101,10 @@ Open points:
 | 24.03-Zero-inflated negative binomial model | [x] 4 models, compared with Stan (largest \|z\| 0.03); ZINB -859.1 (37.8), NB -22.8 (6.9) (book -859.1 (37.8), -23.0 (7.0)); without treatment -8.2 (4.7) (book -8.4 (4.6)) |
 | 25.01-Logistic regression and a model from first principles | [x] 2 models, compared with Stan (largest \|z\| 0.01); a 2.23, b -0.26, sigma 1.53 degrees (sd 0.02), as the book |
 | 25.02-Model expansion for the new data | [x] 9 models, compared with Stan (largest \|z\| 0.09); model 4 1.02 degrees, 0.080, 0.003; LOO -0.5 (0.2) and -12.9 (4.5), book -0.6 and -13.0; final model 0.873, 0.133, 4.36, 1.06, 0.0006, as the book |
-| 26.01-A hidden Markov model for white shark movements | [ ] not yet translated |
-| 26.02-State decoding and model checking | [ ] not yet translated |
-| 26.03-Covariates in the transition probabilities | [ ] not yet translated |
-| 26.04-Varying intercepts by track | [ ] not yet translated |
+| 26.01-A hidden Markov model for white shark movements | [x] 3 models, compared with Stan (largest \|z\| 0.08, chains in the main mode); omega_11 0.958 (0.946, 0.969), book 0.96 (0.95, 0.97); 3 of 10 ordered chains stuck at mu1 ≈ mu2 and 3 of 10 non-exchangeable chains with mu1 > mu2, as the book describes |
+| 26.02-State decoding and model checking | [x] 1 model, compared with Stan (largest \|z\| 0.08); generated quantities computed in Julia, state-1 probability means within 0.008 of Stan's; chum decoded as state 1 in 99% of draws (CmdStan 99%) |
+| 26.03-Covariates in the transition probabilities | [x] 2 models, compared with Stan (largest \|z\| 0.05); chum coefficients -0.61 and 2.34 (Stan -0.62 and 2.33; the book reports none) |
+| 26.04-Varying intercepts by track | [x] 2 models, compared with Stan (largest \|z\| 0.06); 175 parameters with a trackwise ForwardDiff gradient; sigma_tpm 1.00 and 0.94 (the book reports none) |
 | 27.01-The data and additive decompositions | [ ] not yet translated |
 | 27.02-Gaussian process models and the inference workflow | [ ] not yet translated |
 | 27.03-Special days and priors for the day-of-year effects | [ ] not yet translated |
@@ -356,3 +356,13 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 31.02: as with CmdStan and unlike the book, the merged-intercept model passes with 10 simulations and fails only with 100.
 * 31.03: beta[1] narrowly fails SBC with 500 simulations (gamma 0.0020, threshold 0.0025), where the book says it passes neatly; CmdStan's `sbc_run` on the same 500 datasets gives 0.0026 and the same mean rank (53.0), so the cause is the datasets, not the sampler. The 200-simulation run uses 4 chains of 250 draws (only divergences and the Fano factor matter there); 29 fits are divergent (CmdStan 45). The first combined test run failed once on 31.03 without a log; it passed alone afterwards (300 s).
 * Candidate helpers for the support package: a `derived(post, data)` form for `dhmc_sbc_run` (now worked around with `with_data`), `add_log_lik!`.
+
+### Chapter 26: Sharks
+
+* Book: omega_11 0.958 (0.946, 0.969), omega_22 0.963 (0.951, 0.973), omega_12 0.042, omega_21 0.037, book 0.96 (0.95, 0.97) and 0.04 (0.03, 0.05); mean steps 79 and 215 m (book "8" and "22" m, apparently in units of 10 m); delta_1 0.505 (0.365, 0.648), book 0.48 (0.41, 0.55): the wider interval comes from the data (step lengths computed in the notebook rather than with moveHMM), Stan gives the same.
+* Label switching: the ordered and non-exchangeable models are compared on the chains in the main mode only (7 of 10 DynamicHMC chains for each; Stan 8 and 6), the exchangeable model after relabeling. 3 of 10 ordered chains stick at mu1 ≈ mu2 (lp -2677 against -2233), as the book describes; the 4 exchangeable DynamicHMC chains did not switch labels (the book's 10 chains had R-hat 10.5).
+* 26.02: the generated quantities of `step_turn_hmm.stan` (forward-backward, FFBS, pseudo-residuals) are Julia code run on the relabeled draws; they agree with Stan's (state-1 fraction 0.4937 against 0.4934, total llike -2207.7 against -2207.8). Chum observations in WSF1 T1 are decoded as state 1 in 99.3% of draws, against 56.7% without chum.
+* 26.04: the varying-intercept model (175 parameters) uses a trackwise ForwardDiff gradient (about 1 ms against 8 ms for ForwardDiff over all parameters, equal to 1e-12).
+* The covariate and varying-intercept models start at the relabeled means of the basic DynamicHMC fit; Stan gets the same inits.
+* Run times with the Stan comparison are 13-20 minutes for 26.01, 26.03 and 26.04 (the DynamicHMC parts 5, 5 and 8 minutes; the rest is Stan, 10-chain fits in 26.01).
+* Candidate helpers for the support package: `stan_init`, `dhmc_sample_inits` (one chain per initial value, merged into one `DHMCResult`), `lp_draws`, `dhmc_sample_gradient` (NUTS on any LogDensityProblems object with its own gradient), the trackwise-gradient pattern.
