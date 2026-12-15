@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 84 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 87 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -96,9 +96,9 @@ Open points:
 | 23.01-Finding the bug | [x] 4 models, compared with Stan (largest \|z\| 0.05); first try a1/a2/a32 0.28/0.37/-0.39, b 0.45, sigma_a 0.17, sigma_y 0.42 (book 0.29/0.37/-0.39, 0.45, 0.17, 0.42); 95% coverage 0.67 with the bug, 0.95 without the sqrt |
 | 23.02-Prior rankings and a discrete-data model | [x] 5 models, compared with Stan (largest \|z\| 0.08); discrete b 1.07, sigma_a 0.51, sigma_z 1.49, continuous sigma_y 1.51 (book 1.1, 0.49, 1.5, 1.5); LOO with against without the prior rankings -4.5 (3.3) |
 | 23.03-Evaluating models based on predictive accuracy | [x] 11 models, compared with Stan (largest \|z\| 0.09); LOO -32.5 (5.2) (book -31.9 (4.7)) and -0.7/-7.8/-8.1 (book -0.5/-7.6/-8.4); mean probabilities 0.125/0.136/0.140/0.142 (book 0.125/0.135/0.14/0.143) |
-| 24.01-Poisson and negative binomial models | [ ] not yet translated |
-| 24.02-Poisson model with varying intercepts | [ ] not yet translated |
-| 24.03-Zero-inflated negative binomial model | [ ] not yet translated |
+| 24.01-Poisson and negative binomial models | [x] 5 models, compared with Stan (largest \|z\| 0.07); Poisson elpd_loo -5489 (703) with 13 exact refits (book -5477 (700) with moment matching); NB -881.9 (38.4), book -882.1 (38.3); NB against Poisson -4607 (683), book -4595 (680) |
+| 24.02-Poisson model with varying intercepts | [x] 2 models, compared with Stan (largest \|z\| 0.09, one z_id); conditional LOO -632.6 (book -625.3); K-fold NB -4.6 (7.7) and -1.6 (7.1) (book -0.7 and -0.6, CmdStan -4.8 and -1.7); integrated LOO -878.5, NB -3.2 (7.6) (book -878.4, -3.7 (7.6)) |
+| 24.03-Zero-inflated negative binomial model | [x] 4 models, compared with Stan (largest \|z\| 0.03); ZINB -859.1 (37.8), NB -22.8 (6.9) (book -859.1 (37.8), -23.0 (7.0)); without treatment -8.2 (4.7) (book -8.4 (4.6)) |
 | 25.01-Logistic regression and a model from first principles | [ ] not yet translated |
 | 25.02-Model expansion for the new data | [ ] not yet translated |
 | 26.01-A hidden Markov model for white shark movements | [ ] not yet translated |
@@ -297,3 +297,12 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 23.03: the Poisson difference (Skellam) log probability is written out with `besseli`; Distributions' `Skellam` failed its argument check when `exp` underflowed during warmup. The bivariate Poisson model is the slowest DynamicHMC fit (77 s, Stan 43 s).
 * 23.02: the latent z with per-game bounds is z = dif - 0.5 + u, u in (0, 1), as Stan's transform.
 * Candidate helpers for the support package: `normal_interval_lpdf(lo, hi, mu, sigma)`, `poisson_difference_lpmf(k, log_l1, log_l2)`, `student_t_lpdf`.
+
+### Chapter 24: Roaches
+
+* Book: 24.01 NB elpd_loo -881.9 (38.4), p_loo 8.4 (book -882.1 (38.3), 8.6); NB against Poisson -4606.8 (682.9) with refits and -4570.9 (673.5) without (book -4595.1 and -4574.4). 24.02 integrated LOO -878.5 (38.2), p_loo 4.8 (book -878.4, 4.7); conditional LOO -632.6 (24.3), book -625.3 (23.9). 24.03 ZINB -859.1 (37.8), p_loo 10.2, NB -22.8 (6.9) (book -859.1, 10.2, -23.0 (7.0)); without treatment -8.2 (4.7), book -8.4 (4.6).
+* 24.01: the Poisson subset comparison puts the full model first, ahead of "without senior" (-3.9 ± 94.0); the book has the reverse order (-9.8 ± 180.7). The exact-refit elpd of the high-k observations is noisy at this scale, so this is Monte Carlo variation.
+* 24.02 K-fold: NB -4.6 (7.7) and -1.6 (7.1), book -0.7 (7.3) and -0.6 (7.1), CmdStan -4.8 and -1.7 (as with CmdStan).
+* The project has no quadrature package: Stan's `integrate_1d` is replaced by adaptive Gauss-Hermite quadrature (30 nodes, centred at the mode), which agrees with brute-force integration to about 1e-7 and never fails, so no draws are dropped in K-fold (Stan dropped a few).
+* 24.02: the varying-intercept model (266 parameters) uses ReverseDiff with a compiled tape and a dense metric; with the diagonal metric the ESS was only 200-400. 4 chains of 1000 draws (Stan 4 of 4000 thinned by 4). The notebook takes about 7 minutes, about 11 under load, mostly K-fold.
+* Candidate helpers for the support package: `gauss_hermite` and `log_lik_integrated` (an `integrate_1d` stand-in), `kfold` and `reloo` for weighted models, `pit_discrete`, `rootogram!`, `reliability_diagram!` with `pav`.
