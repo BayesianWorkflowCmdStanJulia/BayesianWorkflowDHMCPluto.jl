@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 81 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 84 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -93,9 +93,9 @@ Open points:
 | 21.03-Summarizing inferences and simulated-data experimentation | [x] 2 models on 6 datasets, compared with Stan (largest \|z\| 0.10, Monte Carlo error); 300 dogs mu (2.35, 1.21), sigma (0.33, 0.42), rho 0.17 (-0.35, 0.79); book (2.40, 1.28), (0.30, 0.40), -0.02 (-0.39, 0.45) (a different simulation) |
 | 22.01-Synthetic data and censoring | [ ] not yet translated |
 | 22.02-Censoring as missing data and discrete outcomes | [ ] not yet translated |
-| 23.01-Finding the bug | [ ] not yet translated |
-| 23.02-Prior rankings and a discrete-data model | [ ] not yet translated |
-| 23.03-Evaluating models based on predictive accuracy | [ ] not yet translated |
+| 23.01-Finding the bug | [x] 4 models, compared with Stan (largest \|z\| 0.05); first try a1/a2/a32 0.28/0.37/-0.39, b 0.45, sigma_a 0.17, sigma_y 0.42 (book 0.29/0.37/-0.39, 0.45, 0.17, 0.42); 95% coverage 0.67 with the bug, 0.95 without the sqrt |
+| 23.02-Prior rankings and a discrete-data model | [x] 5 models, compared with Stan (largest \|z\| 0.08); discrete b 1.07, sigma_a 0.51, sigma_z 1.49, continuous sigma_y 1.51 (book 1.1, 0.49, 1.5, 1.5); LOO with against without the prior rankings -4.5 (3.3) |
+| 23.03-Evaluating models based on predictive accuracy | [x] 11 models, compared with Stan (largest \|z\| 0.09); LOO -32.5 (5.2) (book -31.9 (4.7)) and -0.7/-7.8/-8.1 (book -0.5/-7.6/-8.4); mean probabilities 0.125/0.136/0.140/0.142 (book 0.125/0.135/0.14/0.143) |
 | 24.01-Poisson and negative binomial models | [ ] not yet translated |
 | 24.02-Poisson model with varying intercepts | [ ] not yet translated |
 | 24.03-Zero-inflated negative binomial model | [ ] not yet translated |
@@ -289,3 +289,11 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 21.02: the 42 leave-future-out fits use 4 chains of 250 draws (CmdStan 1000) and are not repeated with Stan.
 * The hierarchical models (up to 605 parameters) use ReverseDiff with a compiled tape, 6-7 times faster than ForwardDiff. No divergences in any fit.
 * Candidate helpers for the support package: `bernoulli_logit_sum`, `bernoulli_log_sum`, `log1m_exp`, `student_t3_lpdf`, and a general way to add generated-quantity columns to `posterior_df` (`dogs_post`).
+
+### Chapter 23: World Cup
+
+* Book: 23.01 first try a1/a2/a32 0.28/0.37/-0.39, b 0.45, sigma_a 0.17, sigma_y 0.42 (book 0.29/0.37/-0.39, 0.45, 0.17, 0.42); 23.02 discrete model 0.50/-1.01/1.07/0.51/1.49 and continuous 0.49/-1.01/1.08/0.52/1.51 (book 0.50/-1.0/1.1/0.49/1.5 and 0.50/-1.0/1.1/0.50/1.5); 23.03 LOO without the Jacobian -32.5 (5.2), book -31.9 (4.7); with the proper log_lik -0.7 (0.4), -7.8 (5.3), -8.1 (5.3), book -0.5 (0.5), -7.6 (5.2), -8.4 (5.2); mean probabilities 0.125/0.136/0.140/0.142, book 0.125/0.135/0.14/0.143. The small differences are Monte Carlo variation.
+* 23.03: Stan's `integrate_1d` in the sqrt models is replaced by the closed form Phi((s(u) - mu)/sigma) - Phi((s(l) - mu)/sigma), s the signed square root; it agrees with Stan's log_lik to 2e-13, and takes 6.6 s of sampling against Stan's 286 s of chain time.
+* 23.03: the Poisson difference (Skellam) log probability is written out with `besseli`; Distributions' `Skellam` failed its argument check when `exp` underflowed during warmup. The bivariate Poisson model is the slowest DynamicHMC fit (77 s, Stan 43 s).
+* 23.02: the latent z with per-game bounds is z = dif - 0.5 + u, u in (0, 1), as Stan's transform.
+* Candidate helpers for the support package: `normal_interval_lpdf(lo, hi, mu, sigma)`, `poisson_difference_lpmf(k, log_l1, log_l2)`, `student_t_lpdf`.
