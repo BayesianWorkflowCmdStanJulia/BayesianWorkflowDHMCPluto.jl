@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 28 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 35 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -53,13 +53,13 @@ Open points:
 | 12.04-Using modeling ideas to address computing problems | [ ] not yet translated |
 | 12.06-Exercises | [ ] not yet translated |
 | 12.07-Exercises, declining exponentials and treatment error models | [ ] not yet translated |
-| 13.01-Approximations based on posterior modes | [ ] not yet translated |
-| 13.02-Variational inference and Pathfinder | [ ] not yet translated |
-| 13.03-Simulation-based inference | [ ] not yet translated |
-| 13.04-Divide-and-conquer algorithms | [ ] not yet translated |
-| 13.05-Fitting simpler models | [ ] not yet translated |
-| 13.08-Exercises | [ ] not yet translated |
-| 13.09-Exercises, MRP and variational inference | [ ] not yet translated |
+| 13.01-Approximations based on posterior modes | [x] 2 models (the centered 8 schools model only optimized), compared with Stan (largest \|z\| 0.06); Laplace (`dhmc_quap`) Pareto k 0.58 (CmdStan about 0.7); PSIS corrects the beta mean from 6.51 to 8.82 (NUTS 8.85) |
+| 13.02-Variational inference and Pathfinder | [x] 3 models, compared with Stan (largest \|z\| 0.03); ADVI and Pathfinder written in the notebook: sd of beta mean-field 2.6, full-rank 2.9, NUTS 3.9; Pathfinder mean 6.4 (CmdStan 6.43) |
+| 13.03-Simulation-based inference | [x] 1 model, compared with Stan (largest \|z\| 0.01); ABC table as with CmdStan |
+| 13.04-Divide-and-conquer algorithms | [x] 1 model (10 fits), compared with Stan (largest \|z\| 0.03); PSIS k up to 0.48; consensus equals the full fit within 0.007 |
+| 13.05-Fitting simpler models | [x] 1 model in 4 variants, compared with Stan (largest \|z\| 0.53: sigma0 of the centered full model, a funnel that neither sampler samples reliably; a non-centered reference is added) |
+| 13.08-Exercises | [x] 5 models, compared with Stan (largest \|z\| 0.25: tau of the centered one-group model, a funnel; the others below 0.07); CD4 slope -2.92 (0.51) per year; Laplace + PSIS k 0.68 |
+| 13.09-Exercises, MRP and variational inference | [x] 2 models (3 comparisons), compared with Stan (largest \|z\| 0.06); MRP RMSE 0.038 against 0.066 for raw means; ADVI variance over conditional variance 0.97-1.09 (CmdStan 1.03-1.22) |
 | 14.01-The process of simulation-based calibration checking | [ ] not yet translated |
 | 14.02-Visual and numerical calibration diagnostics | [ ] not yet translated |
 | 14.03-Incorporating calibration checking into workflow | [ ] not yet translated |
@@ -191,3 +191,13 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 08.06: three fits (gamma, normal_mu and y1 = 1000) use 4000 draws per chain in both samplers (1000 in the CmdStan notebook); with 1000 draws Monte Carlo error gave |z| 0.10-0.13.
 * The replications (`y_rep`, `T_rep`, the 8 schools) are drawn in Julia with seeded random numbers, so they are not Stan's draws.
 * Candidate helpers for the support package: `post_summary`, and `pit_ecdf!` and `randomized_pit` (from the CmdStan notebooks).
+
+### Chapter 13: Approximate algorithms and approximate models
+
+* The chapter has no data, numbers or figures; the notebooks illustrate the text, and their numbers are compared with the CmdStan notebooks (13.01 Pareto k 0.58, CmdStan about 0.7; 13.02 Pathfinder mean 6.4, CmdStan 6.43; 13.03 the same ABC table).
+* No ADVI or Pathfinder package is used: `advi` (mean-field or full-rank; the ELBO estimated with fixed draws and maximized with L-BFGS, so without stochastic-optimization noise) and `pathfinder` (an L-BFGS path with the exact inverse Hessian at each point) are written in the notebooks. Their approximations are a little narrower than CmdStan's stochastic ADVI, so their Pareto k is higher (0.73 and 0.88, CmdStan 0.42 and 0.62). The comparison sections run CmdStan's ADVI, Pathfinder and Laplace next to them.
+* 13.02: DynamicHMC cannot start the Poisson GLM from its default initial values (non-finite density); started from Pathfinder draws, one chain per draw, it mixes (R-hat 1.00).
+* 13.05 and 13.08: the centered funnel models are not sampled reliably by either sampler (13.05 sigma0 R-hat 1.07, ESS 56; Stan 403 divergences in the every-third-year fit), hence |z| 0.53 and 0.25; 13.05 adds a non-centered reference fit. With DynamicHMC the ESS of mu1 does not double when sigma0 is fixed (1150 against 1320), and the text says so.
+* 13.09 runs about 9 minutes with the Stan comparison (the MRP fits use ReverseDiff). DynamicHMC's warmup needs at least 20 middle steps, so its shortest warmup has 100 steps.
+* Exercise 13.2: 1072 observations of 250 children (book 1075 and 254), as with CmdStan.
+* Candidate helpers for the support package: `advi`, `pathfinder`, `unconstrained_logdensity`, `draws_df`, `normal_lpdf` for ReverseDiff models, and a per-chain `init` for `dhmc_sample` (to start chains from Pathfinder draws).
