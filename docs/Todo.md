@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 98 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 101 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -117,9 +117,9 @@ Open points:
 | 29.03-Centered parameterization and comparison to lme4 | [x] 2 models, compared with Stan (largest \|z\| 0.04 for the final run, 0.15 for the short run); sigma_item 2.42 (0.34), ESS 2322 (book 2.4 (0.33), ESS 1905); the lme4 comparison (Figure 29.5) is not done (needs MixedModels.jl) |
 | 30.01-The simplified model | [x] 1 model, compared with Stan (largest \|z\| 0.04); default inits: chains stuck at k 1, 2.16, 3.67 and 21.8, R-hat 2.2 (book > 2), no slow chains (closed-form solution); L-BFGS reaches the main mode in 19 of 40 runs (book Pathfinder: 10 of 40 fail); MCMC 1 s (book 1 s) |
 | 30.02-The full model | [x] 1 model, compared with Stan (largest \|z\| 0.04); L-BFGS 2.7 s, 15 of 40 runs fail (book 3 s, 29 of 40); Laplace Pareto k 0.34 (book good); MCMC 8 chains 15 s with a dense metric (book 25 s), R-hat <= 1.003 |
-| 31.01-Developing the mixture submodel | [ ] not yet translated |
-| 31.02-Developing the logistic regression submodel | [ ] not yet translated |
-| 31.03-Putting it together | [ ] not yet translated |
+| 31.01-Developing the mixture submodel | [x] 3 models, compared with Stan (largest \|z\| 0.22: the book's buggy, bimodal first program; the others <= 0.09); log_mix fix: 6 of 10 datasets R-hat > 1.5; ordered SBC: 23 of 100 fits divergent (book about 1 in 4), the rest passes |
+| 31.02-Developing the logistic regression submodel | [x] 3 models, compared with Stan (largest \|z\| 0.04); first version fails for beta and log_lik with 10 simulations (book); merged intercept fails with 100 (not with 10, as with CmdStan); fixed prior passes 200 |
+| 31.03-Putting it together | [x] 1 model, compared with Stan (largest \|z\| 0.04); 29 of 200 fits divergent, all with Fano factor < 1.8; with rejection 1 of 500 divergent; 95% coverage of beta[1] 0.932 (0.91-0.95; book 93-97%); beta[2] excludes 0 in 48% (book about 50%); beta[1] gamma 0.0020 (threshold 0.0025; CmdStan 0.0026 on the same datasets) |
 
 ## Notes by chapter
 
@@ -347,3 +347,12 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * `sum_to_zero_vector` is a Helmert basis with O(K) map and adjoint. The log density and gradient are hand-written (`ad = :manual`, about 0.85 ms per gradient for 51,953 observations and about 2,440 parameters, checked against ForwardDiff). Warmup starts from a diagonal metric from the Hessian at a conditional mode: with DynamicHMC's unit-metric start the first stage ran at tree depth 10.
 * Both notebooks run 11-17 minutes with the Stan comparison on the loaded machine, about half of it in Stan; without Stan 29.02 takes about 5 minutes. The final 29.03 run costs 3.4 times the short run (book +50%), since DynamicHMC's default warmup has 900 iterations.
 * Candidate helpers for the support package: `sum_to_zero` and its adjoint, the `ad = :manual` hook (11.09, 27.01, 29.02), an initial-metric option for `dhmc_sample`, `summary_park` (a CmdStan-style summary with bulk and tail ESS).
+
+### Chapter 31: Mixture of a Poisson and a logistic regression
+
+* Book: Figure 31.1 R-hat 1.27/1.25/1.10 with theta near its prior; the ordered model's SBC has divergent fits in 23 of 100 (book about 1 in 4, CmdStan 24); 31.02 the first version fails for beta[1] and log_lik with 10 simulations, as in the book; 31.03 95% coverage of beta[1] 0.932 (0.906-0.951), consistent with the book's 93-97% (CmdStan 0.936), and beta[2]'s 90% interval excludes 0 in 48% of fits (book about 50%).
+* `dhmc_sbc_run` (14.01) replaces `sbc_run`, with the same generators and seeds, so the simulated datasets are those of the CmdStan notebooks. Each Stan program is compared with Stan once, on one representative dataset.
+* 31.01: the first mixture program (the book's buggy one) and the fixed `log_mix` program are bimodal, so the comparison of means depends on how the chains split between the modes (\|z\| up to 0.22).
+* 31.02: as with CmdStan and unlike the book, the merged-intercept model passes with 10 simulations and fails only with 100.
+* 31.03: beta[1] narrowly fails SBC with 500 simulations (gamma 0.0020, threshold 0.0025), where the book says it passes neatly; CmdStan's `sbc_run` on the same 500 datasets gives 0.0026 and the same mean rank (53.0), so the cause is the datasets, not the sampler. The 200-simulation run uses 4 chains of 250 draws (only divergences and the Fano factor matter there); 29 fits are divergent (CmdStan 45). The first combined test run failed once on 31.03 without a log; it passed alone afterwards (300 s).
+* Candidate helpers for the support package: a `derived(post, data)` form for `dhmc_sbc_run` (now worked around with `with_data`), `add_log_lik!`.
