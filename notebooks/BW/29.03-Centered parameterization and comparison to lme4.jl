@@ -28,8 +28,11 @@ notebook_layout()
 
 # ╔═╡ 15a7138c-db77-42bb-8d80-daa4ed5ceefc
 md"""
-With sum-to-zero constraints, the centered parameterization and centered predictors the model samples well (here with DynamicHMC.jl). The book then compares the full Bayesian inferences to the marginal maximum likelihood fit of lme4; see the note in that section below.
+With sum-to-zero constraints, the centered parameterization and centered predictors the model samples well (here with DynamicHMC.jl). The book then compares the full Bayesian inferences to the marginal maximum likelihood fit of lme4 (here MixedModels.jl, as in the CmdStan notebook).
 """
+
+# ╔═╡ 80331b9d-76dd-4b79-ae8b-d68410464537
+using MixedModels
 
 # ╔═╡ 0724fb4d-7a7b-41ff-83c6-7147c3e1a836
 begin
@@ -442,16 +445,86 @@ Book: with 5 times more iterations the sampling time increases only about 50%, a
 # ╔═╡ 3675139d-ed14-4584-96a3-42936fe647c3
 md" #### Comparison to lme4"
 
-# ╔═╡ 5d6ef649-c31f-4d94-a040-080591850d34
+# ╔═╡ 3dcf5736-e69e-40d4-9d02-788de3e60ddb
 md"
-The book compares these posteriors with lme4's fit (Figure 29.5): conditional modes and normal-approximation 90% intervals against posterior means and central 90% posterior intervals. The CmdStan notebook uses MixedModels.jl for lme4's `glmer`; MixedModels.jl is not a dependency of this project, so that comparison is not made here. In the CmdStan notebook (and the book) the posterior intervals are slightly wider than the normal-approximation intervals, as they also average over the uncertainty in sigma_item and sigma_respondent. The average widths of the 90% posterior intervals of the varying intercepts here (Stan's are in the comparison section):
+The book compares these posteriors with lme4's `glmer` fit; here MixedModels.jl is used, which also maximizes the Laplace approximation of the marginal likelihood (lme4's default `nAGQ = 1`).
 "
 
-# ╔═╡ d31587d5-0cb6-4c13-9960-485edec94181
+# ╔═╡ b83bb9a1-8903-45e3-829c-bfc59847a0de
+begin
+	groups = Dict(:item => Grouping(), :respondent => Grouping())
+	t_lme4 = @elapsed fit_lme4 = fit(MixedModel,
+		@formula(y ~ 1 + male_name + white_name + n_skipped_full + (1 | item) + (1 | respondent)),
+		data_park, Bernoulli(); contrasts = groups, progress = false)
+	(seconds = round(t_lme4; digits = 1),)
+end
+
+# ╔═╡ bbd08ade-afd9-47db-aad5-02a147b0f956
+# conditional modes of the varying intercepts, by level
+function ranef_by_level(m, g)
+	t = DataFrame(raneftables(m)[g])
+	v = zeros(nrow(t)); v[t[:, g]] .= t[:, 2]
+	v
+end;
+
+# ╔═╡ b7df0dca-4820-4175-8531-aca3fb431471
+# conditional standard deviations of the varying intercepts from the Laplace approximation:
+# the square root of the diagonal of the inverse of Z'WZ + diag(1 / sigma^2)
+function cond_sd(m)
+	mu = fitted(m); w = mu .* (1 .- mu)
+	s = VarCorr(m).σρ
+	P = zeros(J + K, J + K)
+	for i in eachindex(w)
+		r, k = respondent[i], J + item[i]
+		P[r, r] += w[i]; P[k, k] += w[i]; P[r, k] += w[i]; P[k, r] += w[i]
+	end
+	for r in 1:J P[r, r] += 1 / s.respondent.σ[1]^2 end
+	for k in 1:K P[J + k, J + k] += 1 / s.item.σ[1]^2 end
+	v = sqrt.(diag(inv(Symmetric(P))))
+	(respondent = v[1:J], item = v[J+1:end])
+end;
+
+# ╔═╡ 8ce24304-b78d-465f-b4ba-0cb4f3873caf
+sd_lme4 = cond_sd(fit_lme4);
+
+# ╔═╡ b29f7f64-ba1f-4603-962e-c3bb09229463
+(dhmc_seconds = round(dhmc_elapsed(r_final)), lme4_seconds = round(t_lme4; digits = 1), ratio = round(dhmc_elapsed(r_final) / t_lme4; digits = 1))
+
+# ╔═╡ c76ae0da-91c4-4fb8-b8f6-850c084b0a67
+let
+	f = Figure(; size = (1000, 450))
+	z = quantile(Normal(), 0.95)
+	for (i, (g, n)) in enumerate([(:item, K), (:respondent, J)])
+		m = ranef_by_level(fit_lme4, g); se = getproperty(sd_lme4, g)
+		A = Matrix(post_final[:, ["a_$g.$k" for k in 1:n]])
+		q = [quantile(c, [0.05, 0.95]) for c in eachcol(A)]
+		pm = vec(mean(A; dims = 1))
+		ax = Axis(f[1, i]; title = "a_$g", xlabel = "lme4 (MixedModels)", ylabel = "DynamicHMC")
+		k = i == 1 ? (1:n) : (1:50)
+		rangebars!(ax, m[k], first.(q[k]), last.(q[k]); color = (:steelblue, 0.6))
+		rangebars!(ax, pm[k], m[k] .- z .* se[k], m[k] .+ z .* se[k]; direction = :x, color = (:red, 0.5))
+		scatter!(ax, m[k], pm[k]; color = :black, markersize = 5)
+		ablines!(ax, 0, 1; color = :grey, linestyle = :dash)
+	end
+	f
+end
+
+# ╔═╡ 7e2ffe36-26fa-486b-bb6a-aea4117ba28f
+md"
+Figure 29.5: point estimates (conditional modes for MixedModels, posterior means for DynamicHMC) and 90% intervals (normal approximation, red, horizontal; central posterior intervals, blue, vertical) for (a) the item intercepts and (b) the first 50 respondent intercepts. The average widths of the intervals:
+"
+
+# ╔═╡ 0bbab632-c422-4f3e-94e6-a576a3176856
 let
 	w(g, n) = mean(k -> diff(quantile(post_final[!, "a_$g.$k"], [0.05, 0.95]))[1], 1:n)
-	(width_item = round(w("item", K); digits = 2), width_respondent = round(w("respondent", J); digits = 2))
+	(width_item_dhmc = round(w("item", K); digits = 2), width_item_lme4 = round(2 * 1.645 * mean(sd_lme4.item); digits = 2),
+	 width_respondent_dhmc = round(w("respondent", J); digits = 2), width_respondent_lme4 = round(2 * 1.645 * mean(sd_lme4.respondent); digits = 2))
 end
+
+# ╔═╡ 7d71f210-6823-46a8-b5da-6e610cfddd93
+md"
+The book finds the Bayesian intervals slightly wider, as they also average over the uncertainty in sigma_item and sigma_respondent. Here that holds for the respondent intercepts (average width 2.64 against 2.52), but the item intercepts' posterior intervals are slightly narrower (0.32 against 0.34). A likely reason, not checked: the posterior item intercepts sum to zero, so their common shift is in ``a``, while the conditional modes need not sum to zero (here they sum to about 4). That also moves the points of panel (a) off the diagonal (the largest difference between a posterior mean and a conditional mode is 0.68).
+"
 
 # ╔═╡ da8e254f-f123-44cc-834c-1b72e533a937
 md" ### Comparison with Stan.
@@ -586,6 +659,7 @@ end
 # ╟─ce0c5e55-83b0-4c16-bf24-6009a12a20e9
 # ╠═1b6b2084-5fb2-430a-bc19-7d9c7b9d8a1a
 # ╟─15a7138c-db77-42bb-8d80-daa4ed5ceefc
+# ╠═80331b9d-76dd-4b79-ae8b-d68410464537
 # ╠═0724fb4d-7a7b-41ff-83c6-7147c3e1a836
 # ╠═c8efe485-5130-4efc-8235-1a7e84b1d024
 # ╠═d3d16fad-e8c3-47b7-be2d-c70f704bbf03
@@ -617,8 +691,16 @@ end
 # ╠═1aef4361-a664-4253-9c95-4b2652ee6313
 # ╟─925553a1-894b-4de7-9a33-7eccf9dd51cc
 # ╟─3675139d-ed14-4584-96a3-42936fe647c3
-# ╟─5d6ef649-c31f-4d94-a040-080591850d34
-# ╠═d31587d5-0cb6-4c13-9960-485edec94181
+# ╟─3dcf5736-e69e-40d4-9d02-788de3e60ddb
+# ╠═b83bb9a1-8903-45e3-829c-bfc59847a0de
+# ╠═bbd08ade-afd9-47db-aad5-02a147b0f956
+# ╠═b7df0dca-4820-4175-8531-aca3fb431471
+# ╠═8ce24304-b78d-465f-b4ba-0cb4f3873caf
+# ╠═b29f7f64-ba1f-4603-962e-c3bb09229463
+# ╠═c76ae0da-91c4-4fb8-b8f6-850c084b0a67
+# ╟─7e2ffe36-26fa-486b-bb6a-aea4117ba28f
+# ╠═0bbab632-c422-4f3e-94e6-a576a3176856
+# ╟─7d71f210-6823-46a8-b5da-6e610cfddd93
 # ╟─da8e254f-f123-44cc-834c-1b72e533a937
 # ╠═cc3a0bf9-2fd2-4534-81bd-2b67fd229069
 # ╠═af5bc0a8-de8f-42df-9f94-d9a98b491bd1

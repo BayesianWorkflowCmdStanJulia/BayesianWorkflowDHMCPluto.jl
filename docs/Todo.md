@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 109 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 110 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -112,9 +112,9 @@ Open points:
 | 28.01-Priors for regression coefficients | [x] 3 models (5 fits), compared with Stan (largest \|z\| 0.11: a horseshoe local scale lambda with a Cauchy-like posterior tail; 0.06 otherwise); flat prior R2 0.28, LOO-R2 0.14 (book 0.32, 0.19, as with CmdStan); R2D2 better than the wide normal prior with probability 0.90 (book 0.94) |
 | 28.02-Marginal posteriors and model checking | [x] 1 model, compared with Stan (largest \|z\| 0.05); Bayesian R2 0.21; Medu/Fedu posterior correlation -0.59 with little mass near (0, 0), as in Figure 28.5 |
 | 28.03-Projection predictive variable selection | [x] 1 model (2 fits), compared with Stan (largest \|z\| 0.07); Portuguese R2 0.34, LOO-R2 0.31 (book 0.31, 0.27; CmdStan as here); suggested sizes math 6, Portuguese 8 (book 4 and 7, CmdStan 6 and 7) |
-| 29.01-Fitting and understanding the model | [ ] not translated: no Stan models, only lme4 glmer fits, which need MixedModels.jl (not a dependency of this project) |
+| 29.01-Fitting and understanding the model | [x] no Stan models: the lme4 glmer fits with MixedModels.jl, as in the CmdStan notebook; intercept -2.42 (0.45), sds 1.92 and 2.31, as in the book |
 | 29.02-Non-centered parameterizations | [x] 2 models, compared with Stan (largest \|z\| 0.26: short 200+200 runs of a non-identified and a poorly mixing model, as the book diagnoses); model 1 a -2.50 (0.48), R-hat 1.46 (book -2.8 (0.43), 1.09); model 2 sigma_item 2.40, R-hat 1.05, ESS 63 (book 2.5, 1.14, 28) |
-| 29.03-Centered parameterization and comparison to lme4 | [x] 2 models, compared with Stan (largest \|z\| 0.04 for the final run, 0.15 for the short run); sigma_item 2.42 (0.34), ESS 2322 (book 2.4 (0.33), ESS 1905); the lme4 comparison (Figure 29.5) is not done (needs MixedModels.jl) |
+| 29.03-Centered parameterization and comparison to lme4 | [x] 2 models, compared with Stan (largest \|z\| 0.04 for the final run, 0.15 for the short run); sigma_item 2.42 (0.34), ESS 2322 (book 2.4 (0.33), ESS 1905); Figure 29.5 with MixedModels.jl: average 90% interval widths, respondents 2.64 (lme4 2.52), items 0.32 (lme4 0.34; book: Bayes slightly wider) |
 | 30.01-The simplified model | [x] 1 model, compared with Stan (largest \|z\| 0.04); default inits: chains stuck at k 1, 2.16, 3.67 and 21.8, R-hat 2.2 (book > 2), no slow chains (closed-form solution); L-BFGS reaches the main mode in 19 of 40 runs (book Pathfinder: 10 of 40 fail); MCMC 1 s (book 1 s) |
 | 30.02-The full model | [x] 1 model, compared with Stan (largest \|z\| 0.04); L-BFGS 2.7 s, 15 of 40 runs fail (book 3 s, 29 of 40); Laplace Pareto k 0.34 (book good); MCMC 8 chains 15 s with a dense metric (book 25 s), R-hat <= 1.003 |
 | 31.01-Developing the mixture submodel | [x] 3 models, compared with Stan (largest \|z\| 0.22: the book's buggy, bimodal first program; the others <= 0.09); log_mix fix: 6 of 10 datasets R-hat > 1.5; ordered SBC: 23 of 100 fits divergent (book about 1 in 4), the rest passes |
@@ -341,7 +341,8 @@ Comparison with the book and deviations of the translated notebooks. The compari
 
 ### Chapter 29: No vehicles in the park
 
-* 29.01 and the lme4 comparison of 29.03 (Figure 29.5) are not translated: they need MixedModels.jl, which is not a dependency of this project.
+* 29.01 and the lme4 comparison of 29.03 (Figure 29.5) use MixedModels.jl (added to the project) for lme4's `glmer`, as the CmdStan notebooks. 29.01 has no Stan models and is the CmdStan notebook with this project's packages; its numbers are those of the CmdStan Todo (the fit with `n_skipped_full` reproduces the book: -2.42 (0.45), 0.07, 0.08, 0.03; sds 1.92 and 2.31).
+* 29.03, Figure 29.5: the respondent intervals are wider than lme4's normal-approximation intervals (average width 2.64 against 2.52), as the book says, but the item intervals are slightly narrower (0.32 against 0.34). Possibly because the posterior item intercepts sum to zero while the conditional modes sum to about 4 (not checked). The final DynamicHMC run takes 173 s, 10 times the MixedModels fit (17 s; book 20 times).
 * Book: 29.02 model 1 a -2.50 (0.48), R-hat 1.46, ESS 8 (book -2.8 (0.43), 1.09, 49); model 2 sigma_item 2.40 (0.35), R-hat 1.05, ESS 63 (book 2.5 (0.37), 1.14, 28), z_item[1] 3.51 (0.52) (book 3.47 (0.52)); 29.03 centered sigma_item 2.42 (0.34), ESS 2322 (book 2.4 (0.33), 1905). The intercept a is -2.43 against the book's -2.6: the book's printed summaries have a fourth predictor b[4], its code three.
 * 29.02: the short 200+200 runs cannot reach \|z\| < 0.1 (largest 0.26): in model 1 a and the item intercepts are not identified separately, in model 2 sigma_item and z_item mix poorly (ESS about 60, Stan 28). That is the book's diagnosis, not a translation error.
 * `sum_to_zero_vector` is a Helmert basis with O(K) map and adjoint. The log density and gradient are hand-written (`ad = :manual`, about 0.85 ms per gradient for 51,953 observations and about 2,440 parameters, checked against ForwardDiff). Warmup starts from a diagonal metric from the Hessian at a conditional mode: with DynamicHMC's unit-metric start the first stage ran at tree depth 10.
