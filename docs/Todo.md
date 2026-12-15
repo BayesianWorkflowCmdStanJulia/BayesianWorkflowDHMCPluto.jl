@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 87 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 89 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -91,8 +91,8 @@ Open points:
 | 21.01-A series of models | [x] 6 models, compared with Stan (largest \|z\| 0.05); alpha 2.18 ± 0.23, beta -0.28, (a, b) = (0.92, 0.79); LOO against bfit_0h -11.9/-3.8/-3.0; book 2.18, -0.28, (0.92, 0.79), -12.2/-4.4/-3.5 |
 | 21.02-Further model checking | [x] 2 models, compared with Stan (largest \|z\| 0.04); leave-future-out bfit_0h against bfit_4 -1.8 (3.6), book -2.2 (3.4); prior sensitivity small for all parameters |
 | 21.03-Summarizing inferences and simulated-data experimentation | [x] 2 models on 6 datasets, compared with Stan (largest \|z\| 0.10, Monte Carlo error); 300 dogs mu (2.35, 1.21), sigma (0.33, 0.42), rho 0.17 (-0.35, 0.79); book (2.40, 1.28), (0.30, 0.40), -0.02 (-0.39, 0.45) (a different simulation) |
-| 22.01-Synthetic data and censoring | [ ] not yet translated |
-| 22.02-Censoring as missing data and discrete outcomes | [ ] not yet translated |
+| 22.01-Synthetic data and censoring | [x] 2 models (5 fits), compared with Stan (largest \|z\| 0.05); simulation p (0.101, 0.152), book (0.10, 0.16); real cats observed only (0.023, 0.027), book (0.02, 0.03); sim2 censored (0.011, 0.019) and censoring ignored (0.044, 0.045), book (0.01, 0.02) and (0.04, 0.05) |
+| 22.02-Censoring as missing data and discrete outcomes | [x] 4 models (7 fits), compared with Stan (largest \|z\| 0.07, imputed times included); real cats censored (0.0174, 0.0206), imputation (0.0175, 0.0209), Poisson (0.0174, 0.0206), as Stan; the book gives no numbers |
 | 23.01-Finding the bug | [x] 4 models, compared with Stan (largest \|z\| 0.05); first try a1/a2/a32 0.28/0.37/-0.39, b 0.45, sigma_a 0.17, sigma_y 0.42 (book 0.29/0.37/-0.39, 0.45, 0.17, 0.42); 95% coverage 0.67 with the bug, 0.95 without the sqrt |
 | 23.02-Prior rankings and a discrete-data model | [x] 5 models, compared with Stan (largest \|z\| 0.08); discrete b 1.07, sigma_a 0.51, sigma_z 1.49, continuous sigma_y 1.51 (book 1.1, 0.49, 1.5, 1.5); LOO with against without the prior rankings -4.5 (3.3) |
 | 23.03-Evaluating models based on predictive accuracy | [x] 11 models, compared with Stan (largest \|z\| 0.09); LOO -32.5 (5.2) (book -31.9 (4.7)) and -0.7/-7.8/-8.1 (book -0.5/-7.6/-8.4); mean probabilities 0.125/0.136/0.140/0.142 (book 0.125/0.135/0.14/0.143) |
@@ -306,3 +306,9 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * The project has no quadrature package: Stan's `integrate_1d` is replaced by adaptive Gauss-Hermite quadrature (30 nodes, centred at the mode), which agrees with brute-force integration to about 1e-7 and never fails, so no draws are dropped in K-fold (Stan dropped a few).
 * 24.02: the varying-intercept model (266 parameters) uses ReverseDiff with a compiled tape and a dense metric; with the diagonal metric the ESS was only 200-400. 4 chains of 1000 draws (Stan 4 of 4000 thinned by 4). The notebook takes about 7 minutes, about 11 under load, mostly K-fold.
 * Candidate helpers for the support package: `gauss_hermite` and `log_lik_integrated` (an `integrate_1d` stand-in), `kfold` and `reloo` for weighted models, `pit_discrete`, `rootogram!`, `reliability_diagram!` with `pav`.
+
+### Chapter 22: Cats
+
+* Book: 22.01 simulation p (0.101, 0.152), book (0.10, 0.16); real cats observed only (0.0228, 0.0266), book (0.02, 0.03); sim2 censored (0.0109, 0.0193) and censoring ignored (0.0445, 0.0454), book (0.01, 0.02) and (0.04, 0.05); the waiting times of 25 and 20 days are reproduced. The book gives no numbers for 22.02; all versions give the same inference, as the book says (censored (0.01738, 0.02064), imputation (0.01755, 0.02086), Poisson (0.01738, 0.02065); the imputation is slightly higher because its imputed time is continuous, Stan gives the same).
+* Stan's `vector<lower=days>` (a lower bound per element) has no TransformVariables counterpart: the imputation models use z = log(days_imputed - days) with the log Jacobian sum(z) added, and compute `days_imputed` from the draws. Their log densities are written as sums with dot products (about 10 s under ReverseDiff, against 260 s for a scalar loop).
+* 22.02 runs 7-12 minutes with the Stan comparison; most of it is the imputation model on the real cats (11,007 parameters), 3-6 minutes for DynamicHMC and about 4.5 for Stan.
