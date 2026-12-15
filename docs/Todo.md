@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`) will be translated to DynamicHMC.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far 35 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far 40 of the 110 CmdStan notebooks are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 Open points:
 
@@ -43,11 +43,11 @@ Open points:
 | 10.01-Degenerate analyses | [x] no Stan models, ported (the simulations are not in the book) |
 | 10.05-Simulated-data experimentation | [x] 2 models, compared with Stan (largest \|z\| 0.10: sigma of the flat-prior model, infinite variance); hot hand 46/54, 57/43, 49/51 % as the book; least squares y = 49.4 + 1.5x; b 0.03 (sd 0.20), book 0.02 (0.20) |
 | 10.06-Exercises | [x] no Stan models, ported (no answers in the book) |
-| 11.01-The typical set | [ ] not yet translated |
-| 11.04-How many chains and iterations | [ ] not yet translated |
-| 11.06-How many digits to report | [ ] not yet translated |
-| 11.08-Exercises | [ ] not yet translated |
-| 11.09-Exercises, Gaussian process and HMC | [ ] not yet translated |
+| 11.01-The typical set | [x] no models, ported; entropy 141.9 and typical set (-162.0, -125.6), as the book |
+| 11.04-How many chains and iterations | [x] 2 models, compared with Stan (largest \|z\| 0.08); centered 8 schools 145 divergent transitions (Stan 105), tau R-hat 1.013 and bulk ESS about 200; non-centered without problems |
+| 11.06-How many digits to report | [x] 1 model, compared with Stan (largest \|z\| 0.03); slope 1.94 (0.68, 3.17) per century, book 1.97 (0.673, 3.24); MCSE 0.0127/0.0256/0.0334, book 0.0127/0.0363/0.0325; P(slope > 0) 0.9945, book 0.993 |
+| 11.08-Exercises | [x] 5 models, compared with Stan (largest \|z\| 0.06); exponential decay c 10.4 ± 6.6 (b = 0.2) and 21.2 ± 4.7 (c = 20), text 10 ± 6 and 21 ± 5; the Cauchy tails are underexplored when sampled directly (q99 14.6, exact 31.8), the tan version gives 27.8 |
+| 11.09-Exercises, Gaussian process and HMC | [x] 2 models, compared with Stan (largest \|z\| 0.05); hand-written gradient of the GP log density; a Laplace approximation replaces Pathfinder and fails (rho 0.12, MCMC 2.3) |
 | 12.02-Discovering computational challenges | [ ] not yet translated |
 | 12.03-Failure modes and steps forward | [ ] not yet translated |
 | 12.04-Using modeling ideas to address computing problems | [ ] not yet translated |
@@ -201,3 +201,11 @@ Comparison with the book and deviations of the translated notebooks. The compari
 * 13.09 runs about 9 minutes with the Stan comparison (the MRP fits use ReverseDiff). DynamicHMC's warmup needs at least 20 middle steps, so its shortest warmup has 100 steps.
 * Exercise 13.2: 1072 observations of 250 children (book 1075 and 254), as with CmdStan.
 * Candidate helpers for the support package: `advi`, `pathfinder`, `unconstrained_logdensity`, `draws_df`, `normal_lpdf` for ReverseDiff models, and a per-chain `init` for `dhmc_sample` (to start chains from Pathfinder draws).
+
+### Chapter 11: Fitting statistical models
+
+* Book (11.06): slope 1.94 (90% 0.68, 3.17) per century, book 1.97 (0.673, 3.24); P(1 to 3) 0.81 and P(0 to 4) 0.99, as the book; MCSE of the mean, q5 and q95 0.0127, 0.0256, 0.0334, book 0.0127, 0.0363, 0.0325; ESS 3568, 2868, 2961, book 3816, 2525, 3153; P(slope > 0) 0.9945, book 0.993. Ten repeated runs vary over the same ranges as the book's (means 1.92-1.95, book 1.92-1.96), so the differences are Monte Carlo error; the book's first run (1.97) is at the top of its own repetitions. 11.01 reproduces the book's numbers (no sampler involved).
+* 11.04: the centered 8 schools model has 145 divergent transitions with DynamicHMC (Stan 105); agreement with Stan does not mean either sampler explores the funnel. The 80% separate-chain coverage is about 0.79-0.80 for both models in this run, so it does not separate them.
+* 11.08: the Cauchy has no mean, so the direct model is compared on u = F(theta) and the tan version on phi. Sampled directly, DynamicHMC underexplores the Cauchy tails (q05/q95 about ∓5 and q99 14.6, exact ∓6.31 and 31.8); the tan parameterization gives -5.7, 6.8 and 27.8.
+* 11.09: NUTS needs tree depth 8 for almost every draw of the 164-parameter Gaussian process; ForwardDiff and ReverseDiff are 40-90 times slower than a hand-written gradient (checked against ForwardDiff to about 5e-9), which the notebook uses via `ad = :manual`. `BLAS.set_num_threads(1)` is set. Pathfinder is replaced by a Laplace approximation on the unconstrained scale, which converges to a joint mode with a very short length scale (rho 0.12 against 2.3 from MCMC). The notebook takes about 6.5 minutes with the Stan comparison.
+* Candidate helpers for the support package: `compare_transformed(res, post, g)`, `dhmc_laplace(model, t; ad, ndraws, rng)`, `treedepth_hits(r)`.
