@@ -79,7 +79,7 @@ jobs:
       - uses: julia-actions/setup-julia@v2
         with:
           version: ${{ matrix.version }}
-      - uses: julia-actions/cache@v2
+      - uses: julia-actions/cache@v3
       - name: Cache CmdStan
         id: cmdstan-cache
         uses: actions/cache@v4
