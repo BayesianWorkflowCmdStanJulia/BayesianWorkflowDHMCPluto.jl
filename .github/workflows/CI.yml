@@ -82,7 +82,7 @@ jobs:
       - uses: julia-actions/cache@v2
       - name: Cache CmdStan
         id: cmdstan-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.CMDSTAN }}
           key: cmdstan-${{ env.CMDSTAN_VERSION }}-${{ runner.os }}
