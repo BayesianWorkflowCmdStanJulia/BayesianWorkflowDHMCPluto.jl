@@ -59,14 +59,14 @@ jobs:
       # The notebooks activate ~/.julia/dev/<project>. Project.toml finds the support
       # package next to it through [sources], and the support package finds
       # BayesianWorkflow.jl the same way: check out all three and link them there.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: ${{ env.PROJECT }}
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: BayesianWorkflowCmdStanJulia/${{ env.SUPPORT }}.jl
           path: ${{ env.SUPPORT }}
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: BayesianWorkflowCmdStanJulia/${{ env.BASE }}.jl
           path: ${{ env.BASE }}
