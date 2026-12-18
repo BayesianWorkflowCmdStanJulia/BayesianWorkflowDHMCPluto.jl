@@ -93,6 +93,10 @@ jobs:
           wget -q https://github.com/stan-dev/cmdstan/releases/download/v$CMDSTAN_VERSION/cmdstan-$CMDSTAN_VERSION.tar.gz
           tar -xzpf cmdstan-$CMDSTAN_VERSION.tar.gz
           make -j4 -C $CMDSTAN build
+      # CmdStan.jl is not a dependency of the project: for the Stan comparisons
+      # (BWP_STAN=true) the notebooks load it from the default environment.
+      - name: Add CmdStan.jl to the default environment
+        run: julia -e 'using Pkg; Pkg.add(name = "CmdStan", version = "7")'
       - name: Install the project's packages
         run: julia --project=$HOME/.julia/dev/$PROJECT -e 'using Pkg; Pkg.instantiate()'
       - name: Run the notebooks

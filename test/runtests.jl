@@ -17,7 +17,8 @@ using Test
 #                  (the number before the first `.` or `-` of the file name)
 #   BWP_NTASKS     number of notebooks run at once (default 4)
 #   BWP_TIMEOUT    seconds allowed per notebook (default 2400)
-#   BWP_STAN       true: also run the Stan comparisons (needs a CmdStan installation);
+#   BWP_STAN       true: also run the Stan comparisons (needs CmdStan.jl in the default
+#                  environment and a CmdStan installation);
 #                  passed on to the notebooks, whose `compare_stan` cell reads it
 
 const PROJECT_DIR = dirname(@__DIR__)

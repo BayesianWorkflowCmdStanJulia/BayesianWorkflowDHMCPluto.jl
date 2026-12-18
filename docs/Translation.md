@@ -23,7 +23,9 @@ programs themselves are run at the end of the notebook with
 `compare_with_stan`, to compare the posteriors. These cells only run when
 `compare_stan` is `true` (the environment variable `BWP_STAN=true`, or set it
 in its cell); only then is CmdStan.jl loaded (`using CmdStan`, which also
-loads the CmdStan extension of the support package). The notebook ends with
+loads the CmdStan extension of the support package). CmdStan.jl is not a
+dependency of this project: add it to your default environment to run them.
+The notebook ends with
 `stan_timing`, the elapsed times of both runs:
 
 * `dhmc_s`: the DynamicHMC run, 4 chains one after another. The first run of
