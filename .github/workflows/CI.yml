@@ -76,7 +76,7 @@ jobs:
           ln -s "$GITHUB_WORKSPACE/$PROJECT" ~/.julia/dev/$PROJECT
           ln -s "$GITHUB_WORKSPACE/$SUPPORT" ~/.julia/dev/$SUPPORT
           ln -s "$GITHUB_WORKSPACE/$BASE" ~/.julia/dev/$BASE
-      - uses: julia-actions/setup-julia@v2
+      - uses: julia-actions/setup-julia@v3
         with:
           version: ${{ matrix.version }}
       - uses: julia-actions/cache@v2
