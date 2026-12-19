@@ -22,7 +22,8 @@ using Test
 
 const PROJECT_DIR = dirname(@__DIR__)
 const NOTEBOOK_DIR = joinpath(PROJECT_DIR, "notebooks")
-const LOG_DIR = mktempdir()
+# On GitHub the logs are kept, so that the workflow can upload them after a failure.
+const LOG_DIR = mktempdir(; cleanup = !haskey(ENV, "GITHUB_ACTIONS"))
 
 const FILTERS = filter(!isempty, strip.(split(get(ENV, "BWP_NOTEBOOKS", ""), ",")))
 const NTASKS = parse(Int, get(ENV, "BWP_NTASKS", "4"))
