@@ -1,6 +1,6 @@
 # Notebooks that take more than about 12 minutes with the Stan comparisons (local run times,
 # results/dhmc of BayesianWorkflow.jl). test/runtests.jl skips them unless BWP_SLOW=true or
-# BWP_NOTEBOOKS is set; CI runs them weekly and in runs started by hand.
+# BWP_NOTEBOOKS is set; the Notebooks workflow runs them weekly, and by hand when asked.
 # One notebook path (relative to notebooks/) per line; `#` starts a comment.
 BW/12.07-Exercises, declining exponentials and treatment error models.jl   # 12.5 min
 BW/22.02-Censoring as missing data and discrete outcomes.jl                 # 12.3 min

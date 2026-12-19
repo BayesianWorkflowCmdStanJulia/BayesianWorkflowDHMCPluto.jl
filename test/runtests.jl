@@ -9,12 +9,11 @@ using Test
 # interactive (`@bind`) behaviour.
 #
 # Environment variables:
-#   BWP_NOTEBOOKS  only run notebooks whose path contains this text
-#                  (the slow notebooks are then included when they match)
-#   BWP_SLOW       true: also run the slow notebooks listed in test/slow_notebooks.txt
-#                  (skipped by default; CI runs them weekly and when started by hand)
-#   BWP_CHAPTERS   only run the notebooks of these chapters, e.g. "12" or "0,1,2"
-#                  (the number before the first `.` or `-` of the file name)
+#   BWP_NOTEBOOKS  only run notebooks whose path contains this text; several texts can be
+#                  given, separated by commas (e.g. "BW/14,BW/15"); it is an error
+#                  if no notebook matches
+#   BWP_SLOW       true: also run the slow notebooks listed in test/slow_notebooks.txt;
+#                  false: skip them. Not set: they run only when BWP_NOTEBOOKS selects them
 #   BWP_NTASKS     number of notebooks run at once (default 4)
 #   BWP_TIMEOUT    seconds allowed per notebook (default 2400)
 #   BWP_STAN       true: also run the Stan comparisons (needs CmdStan.jl in the default
@@ -25,11 +24,10 @@ const PROJECT_DIR = dirname(@__DIR__)
 const NOTEBOOK_DIR = joinpath(PROJECT_DIR, "notebooks")
 const LOG_DIR = mktempdir()
 
-const FILTER = get(ENV, "BWP_NOTEBOOKS", "")
-const CHAPTERS = [parse(Int, strip(c)) for c in split(get(ENV, "BWP_CHAPTERS", ""), ",") if !isempty(strip(c))]
+const FILTERS = filter(!isempty, strip.(split(get(ENV, "BWP_NOTEBOOKS", ""), ",")))
 const NTASKS = parse(Int, get(ENV, "BWP_NTASKS", "4"))
 const TIMEOUT = parse(Int, get(ENV, "BWP_TIMEOUT", "2400"))
-const RUN_SLOW = get(ENV, "BWP_SLOW", "false") == "true" || !isempty(FILTER)
+const RUN_SLOW = get(ENV, "BWP_SLOW", string(!isempty(FILTERS))) == "true"
 
 # One notebook path (relative to notebooks/) per line; `#` starts a comment.
 const SLOW = let file = joinpath(@__DIR__, "slow_notebooks.txt")
@@ -43,10 +41,8 @@ function find_notebooks(dir)
         endswith(name, ".jl") || continue
         path = joinpath(root, name)
         occursin("### A Pluto.jl notebook ###", read(path, String)) || continue
-        occursin(FILTER, relpath(path, dir)) || continue
-        m = match(r"^(\d+)[.-]", name)
-        isempty(CHAPTERS) || (m !== nothing && parse(Int, m[1]) in CHAPTERS) || continue
-        push!(files, path)
+        selected = isempty(FILTERS) || any(f -> occursin(f, relpath(path, dir)), FILTERS)
+        selected && push!(files, path)
     end
     return sort(files)
 end
@@ -72,6 +68,8 @@ function run_notebook(path)
 end
 
 notebooks = find_notebooks(NOTEBOOK_DIR)
+isempty(notebooks) &&
+    error("No notebooks to run: BWP_NOTEBOOKS = \"$(get(ENV, "BWP_NOTEBOOKS", ""))\" matches nothing in $NOTEBOOK_DIR.")
 skipped = RUN_SLOW ? String[] : filter(is_slow, notebooks)
 filter!(p -> !(p in skipped), notebooks)
 println("Running $(length(notebooks)) notebooks, $NTASKS at a time (logs in $LOG_DIR).")

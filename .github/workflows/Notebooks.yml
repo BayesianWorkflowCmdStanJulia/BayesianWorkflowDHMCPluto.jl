@@ -1,0 +1,109 @@
+name: Notebooks
+
+# Runs every Pluto notebook top to bottom (test/runtests.jl), weekly and on demand.
+on:
+  schedule:
+    - cron: '0 5 * * 1'   # Mondays 05:00 UTC
+  workflow_dispatch:
+    inputs:
+      slow:
+        description: 'Also run the slow notebooks (test/slow_notebooks.txt; the weekly run always does)'
+        type: boolean
+        default: false
+      stan:
+        description: 'Also run the comparisons with Stan (BWP_STAN=true)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  notebooks:
+    # The notebooks are split over parallel jobs, each on its own runner. The slow notebooks
+    # run weekly, and in a manual run when its slow input is checked.
+    name: Chapters ${{ matrix.group.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        version:
+          - '1'
+        group:
+          - { name: '00-11', notebooks: 'BW/00,BW/01,BW/02,BW/03,BW/04,BW/05,BW/06,BW/07,BW/08,BW/09,BW/10,BW/11' }
+          - { name: '12-19', notebooks: 'BW/12,BW/13,BW/14,BW/15,BW/16,BW/17,BW/18,BW/19' }
+          - { name: '20-25, 28, 30', notebooks: 'BW/20,BW/21,BW/22,BW/23,BW/24,BW/25,BW/28,BW/30' }
+          - { name: '26', notebooks: 'BW/26' }
+          - { name: '27, 29, 31', notebooks: 'BW/27,BW/29,BW/31' }
+    env:
+      CMDSTAN: ${{ github.workspace }}/.cmdstan/cmdstan-2.40.0
+      # Without the stan input the Stan comparisons are skipped, so no CmdStan is needed.
+      BWP_STAN: ${{ inputs.stan && 'true' || 'false' }}
+      BWP_SLOW: ${{ (github.event_name == 'schedule' || inputs.slow) && 'true' || 'false' }}
+      # test/runtests.jl writes one log per notebook under mktempdir()
+      # (not a hidden folder: upload-artifact skips those)
+      TMPDIR: ${{ github.workspace }}/nblogs
+      BWP_NOTEBOOKS: ${{ matrix.group.notebooks }}
+      BWP_NTASKS: '2'
+      # Seconds per notebook (default 2400)
+      BWP_TIMEOUT: '5400'
+      # Julia 1.13's parallel garbage collector crashed now and then in long notebooks
+      JULIA_NUM_GC_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v7
+
+      # Only for the Stan comparisons: CmdStan, built once and cached, and CmdStan.jl in the
+      # default environment (it is not a dependency of the project).
+      - name: Restore CmdStan
+        id: cache-cmdstan
+        if: inputs.stan
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.CMDSTAN }}
+          key: cmdstan-2.40.0-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: Build CmdStan
+        if: inputs.stan && steps.cache-cmdstan.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .cmdstan && cd .cmdstan
+          curl -fsSL "https://github.com/stan-dev/cmdstan/releases/download/v2.40.0/cmdstan-2.40.0.tar.gz" | tar xz
+          make -j4 -C cmdstan-2.40.0 build
+      - name: Save CmdStan
+        if: inputs.stan && steps.cache-cmdstan.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.CMDSTAN }}
+          key: ${{ steps.cache-cmdstan.outputs.cache-primary-key }}
+
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: ${{ matrix.version }}
+      # One cache for all jobs: they install the same project.
+      - uses: julia-actions/cache@v3
+        with:
+          include-matrix: false
+      # The notebooks activate ~/.julia/dev/BayesianWorkflowDHMCPluto.
+      - name: Link the checkout where the notebooks look for it
+        run: |
+          mkdir -p ~/.julia/dev
+          ln -sfn "$GITHUB_WORKSPACE" ~/.julia/dev/BayesianWorkflowDHMCPluto
+      # Until BayesianWorkflowDHMCPlutoSupport is registered, Project.toml finds it through [sources].
+      - name: Clone the support package next to the project
+        run: git clone --depth 1 https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflowDHMCPlutoSupport.jl "$GITHUB_WORKSPACE/../BayesianWorkflowDHMCPlutoSupport"
+      - name: Add CmdStan.jl to the default environment
+        if: inputs.stan
+        run: julia -e 'using Pkg; Pkg.add(name = "CmdStan", version = "7")'
+      - name: Instantiate the project
+        run: |
+          mkdir -p "$TMPDIR"
+          julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.precompile(); Pkg.status()'
+      - name: Run the notebooks
+        run: julia --project=. test/runtests.jl
+      - name: Upload the notebook logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: notebook-logs-${{ matrix.group.name }}
+          path: ${{ env.TMPDIR }}/**/*.log
+          retention-days: 14

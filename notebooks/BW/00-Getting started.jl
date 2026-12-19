@@ -20,7 +20,7 @@ end
 # ╔═╡ b8f1692f-404b-42eb-9010-716002ee2371
 md"## Getting started: a Bayesian Workflow model with DynamicHMC.jl
 
-###### This project will translate the Stan models of the BayesianWorkflowCmdStanPluto notebooks to DynamicHMC.jl, one notebook at a time. The chapter notebooks are not there yet; this notebook shows the pattern they will follow, with the linear regression of `00-A first pass through the workflow`."
+###### This project translates the Stan models of the BayesianWorkflowCmdStanPluto notebooks to DynamicHMC.jl. This notebook shows the pattern the chapter notebooks follow, with the linear regression of `00-A first pass through the workflow`."
 
 # ╔═╡ b2ef91b2-d92c-45d6-9f63-b391be83c73f
 notebook_layout()
