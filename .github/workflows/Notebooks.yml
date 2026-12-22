@@ -88,13 +88,6 @@ jobs:
         run: |
           mkdir -p ~/.julia/dev
           ln -sfn "$GITHUB_WORKSPACE" ~/.julia/dev/BayesianWorkflowDHMCPluto
-      # Until BayesianWorkflowDHMCPlutoSupport is registered, Project.toml finds it through [sources], as
-      # ../BayesianWorkflowDHMCPlutoSupport: next to the checkout, and next to the link in ~/.julia/dev
-      # through which the notebooks activate the project.
-      - name: Clone the support package next to the project
-        run: |
-          git clone --depth 1 https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflowDHMCPlutoSupport.jl "$GITHUB_WORKSPACE/../BayesianWorkflowDHMCPlutoSupport"
-          ln -sfn "$GITHUB_WORKSPACE/../BayesianWorkflowDHMCPlutoSupport" ~/.julia/dev/BayesianWorkflowDHMCPlutoSupport
       - name: Add CmdStan.jl to the default environment
         if: inputs.stan
         run: julia -e 'using Pkg; Pkg.add(name = "CmdStan", version = "7")'
