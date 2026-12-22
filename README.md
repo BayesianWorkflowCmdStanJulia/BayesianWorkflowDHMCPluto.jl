@@ -10,7 +10,7 @@ This project works through the examples of *Bayesian Workflow* (Andrew Gelman, A
 
 The models are translations of the Stan models in [BayesianWorkflowCmdStanPluto](https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflowCmdStanPluto.jl), the reference project. Each translated notebook shows the Stan model, its DynamicHMC version and, at the end, both posteriors side by side, with the Stan model run through [CmdStan.jl](https://github.com/StanJulia/CmdStan.jl) v7. How Stan constructs map to Julia is described in [docs/Translation.md](docs/Translation.md).
 
-Support functions, the DynamicHMC helpers (`dhmc_sample`, `posterior_df`, `dhmc_quap`, `pointwise_loglik`, …), the diagnostics, LOO and SBC functions of the book (`rhat`, `ess_bulk`, `loo_compare`, `sbc_rank`, …) and the Bayesian Workflow datasets (`bw_datadir`) come from BayesianWorkflowDHMCPlutoSupport.jl (not yet registered). Plots use (Cairo)Makie.jl.
+Support functions, the DynamicHMC helpers (`dhmc_sample`, `posterior_df`, `dhmc_quap`, `pointwise_loglik`, …), the diagnostics, LOO and SBC functions of the book (`rhat`, `ess_bulk`, `loo_compare`, `sbc_rank`, …) and the Bayesian Workflow datasets (`bw_datadir`) come from [BayesianWorkflowDHMCPlutoSupport.jl](https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflowDHMCPlutoSupport.jl). Plots use (Cairo)Makie.jl.
 
 The project follows [RegressionAndOtherStoriesDHMCPluto](https://github.com/RegressionAndOtherStoriesJulia/RegressionAndOtherStoriesDHMCPluto.jl) and [StatisticalRethinkingDHMCPluto](https://github.com/StatisticalRethinkingJulia/StatisticalRethinkingDHMCPluto.jl), which do the same for two other books.
 
@@ -23,15 +23,16 @@ The notebooks need:
 * Julia 1.11 or later.
 * Only for the Stan comparison cells: CmdStan.jl and a CmdStan installation (≥ 2.40). CmdStan.jl is not part of this project; add it to your default environment (`julia -e 'using Pkg; Pkg.add("CmdStan")'`), from where the notebooks load it. Point CmdStan.jl to the CmdStan installation with `ENV["CMDSTAN"]` (or `ENV["JULIA_CMDSTAN_HOME"]`), e.g. in `~/.julia/config/startup.jl`; see the CmdStan.jl README. The comparison runs only when the environment variable `BWP_STAN` is `true`; without it the notebooks need neither CmdStan.jl nor CmdStan.
 
-1. Clone this project and its support package into `~/.julia/dev`, next to each other, and install the dependencies. `Project.toml` finds the support package through `[sources]` (until it is registered), so use these folder names; BayesianWorkflow.jl comes from the registry:
+1. Clone this project into `~/.julia/dev`, with this folder name (the notebooks activate the environment at that path), and install the dependencies. The support package and BayesianWorkflow.jl come from the registry:
 
 ```
 $ cd ~/.julia/dev
-$ git clone https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflowDHMCPlutoSupport.jl.git BayesianWorkflowDHMCPlutoSupport
 $ git clone https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflowDHMCPluto.jl.git BayesianWorkflowDHMCPluto
 $ cd BayesianWorkflowDHMCPluto
 $ julia --project=. -e 'using Pkg; Pkg.instantiate()'
 ```
+
+To change the support package as well, clone it and run `Pkg.develop(path = "../BayesianWorkflowDHMCPlutoSupport")` in this project's environment.
 
 2. Start a Pluto notebook server from an environment that includes `Pluto`:
 
