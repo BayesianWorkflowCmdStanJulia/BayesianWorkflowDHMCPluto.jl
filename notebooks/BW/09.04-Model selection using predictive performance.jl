@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -37,32 +37,6 @@ The pointwise log likelihood (Stan's `log_lik` in `generated quantities`) is `lo
 
 # ╔═╡ ffaa7512-4ea5-431c-be87-93bbe1e386cb
 lse(x) = (m = maximum(x); m + log(sum(exp.(x .- m))));
-
-# ╔═╡ 14899503-69c9-4dde-b5f1-93210311402f
-function fit_loo(m, t; seed = 1, kwargs...)
-	r = dhmc_sample(m, t; rng = Xoshiro(seed), kwargs...)
-	ll = pointwise_loglik(θ -> loglik_terms(m, θ), r)
-	_, loos, ks = psisloo(ll)
-	(post = posterior_df(r), loos = loos, ks = ks)
-end;
-
-# ╔═╡ 7d131315-422d-4a5e-b68f-a9a576b2e3d4
-# Exact leave-one-out refits (like `reloo` in brms) for the observations with Pareto k above 0.7:
-# `model_w(w)` is the model with observation weights `w`; the left-out observation gets weight 0
-# in the likelihood, and its log predictive density is computed from the refit's draws.
-function reloo(model_w, t, n, fit; threshold = 0.7, max_refits = 30, seed = 1, kwargs...)
-	bad = findall(>(threshold), fit.ks)
-	length(bad) > max_refits && return (loos = fit.loos, refits = 0, high_k = length(bad))
-	loos = copy(fit.loos)
-	for i in bad
-		w = ones(n); w[i] = 0
-		m = model_w(w)
-		r = dhmc_sample(m, t; rng = Xoshiro(seed), kwargs...)
-		ll = pointwise_loglik(θ -> loglik_terms(m, θ), r)
-		loos[i] = lse(ll[:, i]) - log(size(ll, 1))
-	end
-	(loos = loos, refits = length(bad), high_k = length(bad))
-end;
 
 # ╔═╡ 4da9e28d-4687-4f8a-ba43-0fe68b0f9115
 md" ### Primate milk."
@@ -124,41 +98,20 @@ begin
 	t_lin_reg(K) = as((alpha = asℝ, beta = as(Vector, K), sigma = asℝ₊))
 end;
 
-# ╔═╡ 31d19a02-bd1b-472b-9b4b-77750d9895da
-begin
-	milk_X = Dict("M1" => zeros(17, 0), "M2" => hcat(neocortex), "M3" => hcat(logmass), "M4" => hcat(neocortex, logmass))
-	milk_fits = Dict(k => merge(fit_loo(LinRegW(X, kcal, ones(17)), t_lin_reg(size(X, 2))),
-		(data = (N = 17, K = size(X, 2), X = X, y = kcal, w = ones(17)),)) for (k, X) in milk_X)
-	[k => pk_qualify(milk_fits[k].ks) for k in sort(collect(keys(milk_fits)))]
-end
-
 # ╔═╡ a269f67e-947c-4ab7-a7c9-c1d819f9544e
 md"
 Compared with the intercept-only model M1; `p_better` is ``\hat{p}(\text{elpd}(M_k, M_1 | y) > 0)`` from the normal approximation (9.4). The book gets ``-0.6 \pm 0.6`` (0.16), ``0.3 \pm 1.2`` (0.60) and ``4.2 \pm 2.4`` (0.96) for M2, M3 and M4.
 "
-
-# ╔═╡ b68a64a8-3d51-40ee-9d5f-90acd5735c54
-milk_cmp = loo_compare(["M$k" => milk_fits["M$k"].loos for k in 1:4]; reference = "M1")
 
 # ╔═╡ 93a69178-16e9-414a-8188-d013cc99ce0a
 md"
 With only 17 observations the standard error is likely underestimated. Doubling it, a conservative heuristic, still gives M4 a fairly high probability of predicting better:
 "
 
-# ╔═╡ 606dc5f2-d9c4-4686-8772-3c92df5f7999
-(p_M4_better_doubled_se = cdf(Normal(), milk_cmp.elpd_diff[4] / (2 * milk_cmp.se_diff[4])),)
-
 # ╔═╡ 2362b07f-269d-436a-94db-2a02fe68bc9e
 md"
 Neither predictor alone helps, but together they do: neocortex and log mass are correlated, and the information is in their difference. The 95% posterior intervals of the coefficients in M4, on the standardized scale (the book's intervals, (1.1, 3.7) and (-0.12, -0.04), are on other scales):
 "
-
-# ╔═╡ 4fbe5815-e845-41fe-b8ca-c3350bb56784
-let
-	p = milk_fits["M4"].post
-	(beta_neocortex = quantile(p[:, "beta.1"], [0.025, 0.975]), beta_logmass = quantile(p[:, "beta.2"], [0.025, 0.975]),
-	 posterior_correlation = cor(p[:, "beta.1"], p[:, "beta.2"]))
-end
 
 # ╔═╡ c59d62fe-7505-4de4-9950-3e5c4ed3fa8c
 md" ### Sleep study."
@@ -280,54 +233,15 @@ md"
 Stan's `Sample(delta = 0.95)` is DynamicHMC's `DualAveraging(δ = 0.95)`. The varying-intercept models M2 and M2t use 2000 draws per chain (Stan 1000): their intercept is strongly correlated with the mean of the varying intercepts, and with 1000 draws its Monte Carlo error was about 0.1 posterior sd. For the models with varying slopes, Stan's `L[2, 1]` and `L[2, 2]` are added to the draws (from `U`), so they can be compared with Stan.
 "
 
-# ╔═╡ 1a4e6b42-303c-46f3-aa84-82866fabcd02
-begin
-	sleep_ws = default_warmup_stages(; stepsize_adaptation = DualAveraging(δ = 0.95))
-	sleep_model(v, t, w) = SleepModel(sleep_data.subj, sleep_data.days, sleep_data.y, w, sleep_data.J, v, t)
-	sleep_loo = Dict(map(Iterators.product(0:2, 0:1)) do (v, t)
-		m = sleep_model(v, t, sleep_data.w)
-		nd = v == 1 ? 2000 : 1000
-		fit = fit_loo(m, t_sleep(m); ndraws = nd, warmup_stages = sleep_ws)
-		if v == 2
-			fit.post[!, "L.2.1"] = fit.post[!, "U.1.2"]
-			fit.post[!, "L.2.2"] = fit.post[!, "U.2.2"]
-		end
-		r = reloo(w -> sleep_model(v, t, w), t_sleep(m), sleep_data.N, fit; ndraws = nd, warmup_stages = sleep_ws)
-		"M$(v + 1)" * (t == 1 ? "t" : "") => (fit = fit, loos = r.loos, refits = r.refits,
-			data = merge(sleep_data, (varying = v, student = t)))
-	end)
-	DataFrame([(model = k, high_pareto_k = count(>(0.7), sleep_loo[k].fit.ks), exact_refits = sleep_loo[k].refits)
-		for k in ["M1", "M2", "M3", "M1t", "M2t", "M3t"]])
-end
-
 # ╔═╡ 421f2664-bab2-435d-bbc5-8a1679d1d6b2
 md"
 Normal models compared with M3; the book gets ``-12.7 \pm 9.8`` for M2 and ``-77.8 \pm 20.9`` for M1, so that ``\Pr(\text{M3 better})`` is 0.90 and 0.9999:
 "
 
-# ╔═╡ 24cd099a-a7af-4918-ad31-3486f9f5acd1
-let
-	c = loo_compare(["M3" => sleep_loo["M3"].loos, "M2" => sleep_loo["M2"].loos, "M1" => sleep_loo["M1"].loos]; reference = "M3")
-	c.p_M3_better = 1 .- c.p_better
-	c
-end
-
 # ╔═╡ cb553139-1b63-407e-8248-1adc25b3c159
 md"
 Two observations are outliers for these models (Chapter 17), so the normal approximation may be poorly calibrated. The t models; the book gets ``-41.7 \pm 13.4`` for M3 against M3t, and ``-45.4 \pm 8.5`` and ``-119.1 \pm 15.9`` for M2t and M1t against M3t:
 "
-
-# ╔═╡ 871125a7-bd3a-4248-ba1d-b42020577986
-loo_compare(["M3t" => sleep_loo["M3t"].loos, "M3" => sleep_loo["M3"].loos, "M2t" => sleep_loo["M2t"].loos,
-	"M1t" => sleep_loo["M1t"].loos]; reference = "M3t")
-
-# ╔═╡ 2b201bc9-28c9-421e-84f7-47188a697edd
-let
-	s = [sleep_loo[k].fit.post for k in ("M3", "M3t")]
-	DataFrame(model = ["M3", "M3t"], slope = [mean(p.b) for p in s], sd_intercepts = [mean(p[:, "sd_subj.1"]) for p in s],
-		sd_slopes = [mean(p[:, "sd_subj.2"]) for p in s], sigma = [mean(p.sigma) for p in s],
-		nu = [missing, mean(s[2][:, "nu.1"])])
-end
 
 # ╔═╡ 92515e84-74d7-4d93-92c6-521f33060b0a
 md"
@@ -467,6 +381,92 @@ begin
 		as(p)
 	end
 end;
+
+# ╔═╡ 14899503-69c9-4dde-b5f1-93210311402f
+function fit_loo(m, t; seed = 1, kwargs...)
+	r = dhmc_sample(m, t; rng = Xoshiro(seed), kwargs...)
+	ll = pointwise_loglik(θ -> loglik_terms(m, θ), r)
+	_, loos, ks = psisloo(ll)
+	(post = posterior_df(r), loos = loos, ks = ks)
+end;
+
+# ╔═╡ 31d19a02-bd1b-472b-9b4b-77750d9895da
+begin
+	milk_X = Dict("M1" => zeros(17, 0), "M2" => hcat(neocortex), "M3" => hcat(logmass), "M4" => hcat(neocortex, logmass))
+	milk_fits = Dict(k => merge(fit_loo(LinRegW(X, kcal, ones(17)), t_lin_reg(size(X, 2))),
+		(data = (N = 17, K = size(X, 2), X = X, y = kcal, w = ones(17)),)) for (k, X) in milk_X)
+	[k => pk_qualify(milk_fits[k].ks) for k in sort(collect(keys(milk_fits)))]
+end
+
+# ╔═╡ b68a64a8-3d51-40ee-9d5f-90acd5735c54
+milk_cmp = loo_compare(["M$k" => milk_fits["M$k"].loos for k in 1:4]; reference = "M1")
+
+# ╔═╡ 606dc5f2-d9c4-4686-8772-3c92df5f7999
+(p_M4_better_doubled_se = cdf(Normal(), milk_cmp.elpd_diff[4] / (2 * milk_cmp.se_diff[4])),)
+
+# ╔═╡ 4fbe5815-e845-41fe-b8ca-c3350bb56784
+let
+	p = milk_fits["M4"].post
+	(beta_neocortex = quantile(p[:, "beta.1"], [0.025, 0.975]), beta_logmass = quantile(p[:, "beta.2"], [0.025, 0.975]),
+	 posterior_correlation = cor(p[:, "beta.1"], p[:, "beta.2"]))
+end
+
+# ╔═╡ 7d131315-422d-4a5e-b68f-a9a576b2e3d4
+# Exact leave-one-out refits (like `reloo` in brms) for the observations with Pareto k above 0.7:
+# `model_w(w)` is the model with observation weights `w`; the left-out observation gets weight 0
+# in the likelihood, and its log predictive density is computed from the refit's draws.
+function reloo(model_w, t, n, fit; threshold = 0.7, max_refits = 30, seed = 1, kwargs...)
+	bad = findall(>(threshold), fit.ks)
+	length(bad) > max_refits && return (loos = fit.loos, refits = 0, high_k = length(bad))
+	loos = copy(fit.loos)
+	for i in bad
+		w = ones(n); w[i] = 0
+		m = model_w(w)
+		r = dhmc_sample(m, t; rng = Xoshiro(seed), kwargs...)
+		ll = pointwise_loglik(θ -> loglik_terms(m, θ), r)
+		loos[i] = lse(ll[:, i]) - log(size(ll, 1))
+	end
+	(loos = loos, refits = length(bad), high_k = length(bad))
+end;
+
+# ╔═╡ 1a4e6b42-303c-46f3-aa84-82866fabcd02
+begin
+	sleep_ws = default_warmup_stages(; stepsize_adaptation = DualAveraging(δ = 0.95))
+	sleep_model(v, t, w) = SleepModel(sleep_data.subj, sleep_data.days, sleep_data.y, w, sleep_data.J, v, t)
+	sleep_loo = Dict(map(Iterators.product(0:2, 0:1)) do (v, t)
+		m = sleep_model(v, t, sleep_data.w)
+		nd = v == 1 ? 2000 : 1000
+		fit = fit_loo(m, t_sleep(m); ndraws = nd, warmup_stages = sleep_ws)
+		if v == 2
+			fit.post[!, "L.2.1"] = fit.post[!, "U.1.2"]
+			fit.post[!, "L.2.2"] = fit.post[!, "U.2.2"]
+		end
+		r = reloo(w -> sleep_model(v, t, w), t_sleep(m), sleep_data.N, fit; ndraws = nd, warmup_stages = sleep_ws)
+		"M$(v + 1)" * (t == 1 ? "t" : "") => (fit = fit, loos = r.loos, refits = r.refits,
+			data = merge(sleep_data, (varying = v, student = t)))
+	end)
+	DataFrame([(model = k, high_pareto_k = count(>(0.7), sleep_loo[k].fit.ks), exact_refits = sleep_loo[k].refits)
+		for k in ["M1", "M2", "M3", "M1t", "M2t", "M3t"]])
+end
+
+# ╔═╡ 24cd099a-a7af-4918-ad31-3486f9f5acd1
+let
+	c = loo_compare(["M3" => sleep_loo["M3"].loos, "M2" => sleep_loo["M2"].loos, "M1" => sleep_loo["M1"].loos]; reference = "M3")
+	c.p_M3_better = 1 .- c.p_better
+	c
+end
+
+# ╔═╡ 871125a7-bd3a-4248-ba1d-b42020577986
+loo_compare(["M3t" => sleep_loo["M3t"].loos, "M3" => sleep_loo["M3"].loos, "M2t" => sleep_loo["M2t"].loos,
+	"M1t" => sleep_loo["M1t"].loos]; reference = "M3t")
+
+# ╔═╡ 2b201bc9-28c9-421e-84f7-47188a697edd
+let
+	s = [sleep_loo[k].fit.post for k in ("M3", "M3t")]
+	DataFrame(model = ["M3", "M3t"], slope = [mean(p.b) for p in s], sd_intercepts = [mean(p[:, "sd_subj.1"]) for p in s],
+		sd_slopes = [mean(p[:, "sd_subj.2"]) for p in s], sigma = [mean(p.sigma) for p in s],
+		nu = [missing, mean(s[2][:, "nu.1"])])
+end
 
 # ╔═╡ 39894f74-6ab4-4e46-b2f1-a4c126ec0bb6
 begin

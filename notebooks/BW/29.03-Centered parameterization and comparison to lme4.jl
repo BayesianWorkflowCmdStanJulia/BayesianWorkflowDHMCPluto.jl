@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -17,6 +17,9 @@ begin
 	using BayesianWorkflowDHMCPlutoSupport
 end
 
+# ╔═╡ 80331b9d-76dd-4b79-ae8b-d68410464537
+using MixedModels
+
 # ╔═╡ f68ebc5b-b74c-4502-8692-025cd5a057a3
 md" ## Chapter 29.4-29.5 - Sampling problems with latent variables, no vehicles in the park: centered parameterization and comparison to lme4."
 
@@ -30,9 +33,6 @@ notebook_layout()
 md"""
 With sum-to-zero constraints, the centered parameterization and centered predictors the model samples well (here with DynamicHMC.jl). The book then compares the full Bayesian inferences to the marginal maximum likelihood fit of lme4 (here MixedModels.jl, as in the CmdStan notebook).
 """
-
-# ╔═╡ 80331b9d-76dd-4b79-ae8b-d68410464537
-using MixedModels
 
 # ╔═╡ 0724fb4d-7a7b-41ff-83c6-7147c3e1a836
 begin

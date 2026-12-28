@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -607,48 +607,16 @@ end;
 # ╔═╡ 29797f9b-bb1b-480b-994f-e6348f3e5323
 md" ###### The six fits, their `log_lik` (`pointwise_loglik`) and PSIS-LOO, and the largest Pareto ``\hat{k}`` of each:"
 
-# ╔═╡ a788bd8f-8106-41b2-9d26-afb339725b0e
-begin
-	r_discr = dhmc_sample(m_discrete, t_wc_z; rng = Xoshiro(1))
-	r_cont_midp = dhmc_sample(m_continuous_midpoint_ll, t_wc_y; rng = Xoshiro(1))
-	r_cont = dhmc_sample(m_continuous, t_wc_y; rng = Xoshiro(2))
-	r_sqrt_cont_noj = dhmc_sample(m_sqrt_continuous_nojacobian, t_wc_y; rng = Xoshiro(1))
-	r_sqrt_cont = dhmc_sample(m_sqrt_continuous, t_wc_y; rng = Xoshiro(2))
-	r_sqrt_discr = dhmc_sample(m_sqrt_discrete, t_wc_y; rng = Xoshiro(1))
-	lls = Dict(
-		"discr" => pointwise_loglik(θ -> loglik_terms(m_discrete, θ), r_discr),
-		"cont_midp" => pointwise_loglik(θ -> loglik_midpoint(m_continuous_midpoint_ll, θ), r_cont_midp),
-		"cont" => pointwise_loglik(θ -> loglik_interval(m_continuous, θ), r_cont),
-		"sqrt_cont_noj" => pointwise_loglik(θ -> loglik_midpoint(m_sqrt_continuous_nojacobian, θ), r_sqrt_cont_noj),
-		"sqrt_cont" => pointwise_loglik(θ -> loglik_sqrt_interval(m_sqrt_continuous, θ), r_sqrt_cont),
-		"sqrt_discr" => pointwise_loglik(θ -> loglik_terms(m_sqrt_discrete, θ), r_sqrt_discr))
-	loos = Dict(n => psisloo(ll) for (n, ll) in lls)
-	(max_k = Dict(n => round(maximum(l[3]); digits = 2) for (n, l) in loos),)
-end
-
 # ╔═╡ 5a681d65-18a9-4468-8ad7-c44a07e3cf89
 md" Without the Jacobian and the integration over the rounding interval the comparison favors the square-root model:"
 
-# ╔═╡ 83d06bce-a30a-4936-afae-23bafa938f43
-loo_compare(["Continuous, normal, sqrt diff, midpoint log_lik, no Jacobian" => loos["sqrt_cont_noj"][2],
-	"Continuous, normal, diff, midpoint log_lik" => loos["cont_midp"][2]])
-
 # ╔═╡ e9db6047-2848-4639-8682-e4a44a2c1052
 md" The book: ``-31.9`` (se 4.7) for the model on the original scale. With proper `log_lik` computations:"
-
-# ╔═╡ 87e1bc20-83a2-4d6d-9c1a-cdce5e246a74
-loo_compare(["Continuous, normal, diff, proper log_lik" => loos["cont"][2],
-	"Discrete, latent normal, diff, proper log_lik" => loos["discr"][2],
-	"Continuous, normal, sqrt diff, proper log_lik, Jacobian" => loos["sqrt_cont"][2],
-	"Discrete, latent normal, sqrt diff, proper log_lik, Jacobian" => loos["sqrt_discr"][2]])
 
 # ╔═╡ af520348-8be7-4166-a65d-6cb6480c2671
 md"
 The book: ``-0.5`` (0.5), ``-7.6`` (5.2) and ``-8.4`` (5.2). Taking the square root makes the predictions worse, and the continuous and discrete models do not differ. The midpoint and integrated `log_lik` of the continuous model on the original scale are nearly the same:
 "
-
-# ╔═╡ afb8fd04-999e-4536-8a24-77e06ab0533c
-loo_compare(["Discrete model" => loos["discr"][2], "Continuous + midpoint log_lik" => loos["cont_midp"][2], "Continuous model" => loos["cont"][2]])
 
 # ╔═╡ 0c525a70-0465-4cb2-aa9e-fdca4f4444a6
 md"
@@ -656,26 +624,6 @@ md"
 
 Randomized PIT values for discrete predictions, ``\Pr(y^{\text{rep}} < y) + U \Pr(y^{\text{rep}} = y)`` with LOO weights, as ECDF differences with a 95% simultaneous band. The square-root model's continuous replications are rounded to integers on the original scale.
 "
-
-# ╔═╡ c5b8d921-dcb9-4e46-9c4b-7e123c4ea43e
-let rng = Xoshiro(2)
-	function loo_pit_discrete(yrep, y, ll)
-		w = psis_weights(ll)[1]
-		[sum(w[:, i] .* (yrep[:, i] .< y[i])) + rand(rng) * sum(w[:, i] .* (yrep[:, i] .== y[i])) for i in eachindex(y)]
-	end
-	yrep_discr = draws_gq(θ -> yrep_discrete(m_discrete, θ, rng), r_discr)
-	yrep_sqrt_cont = draws_gq(θ -> (y = yrep_normal(m_sqrt_continuous, θ, rng); y .* abs.(y)), r_sqrt_cont)
-	z, lo, hi = pit_ecdf_band(64)
-	f = Figure(; size = (1000, 380))
-	for (c, (label, yrep, ll)) in enumerate([("Discrete, latent normal", yrep_discr, lls["discr"]),
-			("Continuous, sqrt diff", yrep_sqrt_cont, lls["sqrt_cont"])])
-		pit = sort(loo_pit_discrete(round.(yrep), dif, ll))
-		ax = Axis(f[1, c]; title = label, xlabel = "LOO-PIT", ylabel = "ECDF difference")
-		band!(ax, z, lo .- z, hi .- z; color = (:steelblue, 0.25))
-		lines!(ax, z, [count(<=(zi), pit) / 64 for zi in z] .- z; color = :black)
-	end
-	f
-end
 
 # ╔═╡ f75682ee-3bbc-4ef7-94aa-b09a99bb6743
 md"""
@@ -873,19 +821,6 @@ begin
 	t_poweronly = as((b0 = asℝ, b = asℝ, sigma_z = asℝ₊))
 	m_discrete_poweronly = WorldCupPowerOnly(prior_score, team_1, team_2, Float64.(dif))
 end;
-
-# ╔═╡ 906d856e-2f9e-41a3-8b84-241d520b6d7f
-begin
-	r_poweronly = dhmc_sample(m_discrete_poweronly, t_poweronly; rng = Xoshiro(1))
-	r_nopower = dhmc_sample(m_discrete_nopower, t_nopower; rng = Xoshiro(1))
-	r_pooled = dhmc_sample(m_discrete_pooled, t_pooled; rng = Xoshiro(1))
-	loos_d = ["Hier. w power score" => loos["discr"][2],
-		"Power score only" => psisloo(pointwise_loglik(θ -> loglik_terms(m_discrete_poweronly, θ), r_poweronly))[2],
-		"Hier. w/o power score" => psisloo(pointwise_loglik(θ -> loglik_terms(m_discrete_nopower, θ), r_nopower))[2],
-		"Pooled w/o power score" => psisloo(pointwise_loglik(θ -> loglik_terms(m_discrete_pooled, θ), r_pooled))[2]]
-	(mean_probability = DataFrame(model = first.(loos_d), probability = [exp(mean(l)) for l in last.(loos_d)]),
-	 comparison = loo_compare(loos_d))
-end
 
 # ╔═╡ 54c6322c-187f-4a2a-b5f5-d2de137e04f1
 md"""
@@ -1126,6 +1061,71 @@ begin
 	t_poisdif = as((alpha = as(Vector, length(prior_score)), b = asℝ, sigma_a = asℝ₊))
 	m_poisson_difference = WorldCupPoissonDifference(prior_score, team_1, team_2, dif)
 end;
+
+# ╔═╡ a788bd8f-8106-41b2-9d26-afb339725b0e
+begin
+	r_discr = dhmc_sample(m_discrete, t_wc_z; rng = Xoshiro(1))
+	r_cont_midp = dhmc_sample(m_continuous_midpoint_ll, t_wc_y; rng = Xoshiro(1))
+	r_cont = dhmc_sample(m_continuous, t_wc_y; rng = Xoshiro(2))
+	r_sqrt_cont_noj = dhmc_sample(m_sqrt_continuous_nojacobian, t_wc_y; rng = Xoshiro(1))
+	r_sqrt_cont = dhmc_sample(m_sqrt_continuous, t_wc_y; rng = Xoshiro(2))
+	r_sqrt_discr = dhmc_sample(m_sqrt_discrete, t_wc_y; rng = Xoshiro(1))
+	lls = Dict(
+		"discr" => pointwise_loglik(θ -> loglik_terms(m_discrete, θ), r_discr),
+		"cont_midp" => pointwise_loglik(θ -> loglik_midpoint(m_continuous_midpoint_ll, θ), r_cont_midp),
+		"cont" => pointwise_loglik(θ -> loglik_interval(m_continuous, θ), r_cont),
+		"sqrt_cont_noj" => pointwise_loglik(θ -> loglik_midpoint(m_sqrt_continuous_nojacobian, θ), r_sqrt_cont_noj),
+		"sqrt_cont" => pointwise_loglik(θ -> loglik_sqrt_interval(m_sqrt_continuous, θ), r_sqrt_cont),
+		"sqrt_discr" => pointwise_loglik(θ -> loglik_terms(m_sqrt_discrete, θ), r_sqrt_discr))
+	loos = Dict(n => psisloo(ll) for (n, ll) in lls)
+	(max_k = Dict(n => round(maximum(l[3]); digits = 2) for (n, l) in loos),)
+end
+
+# ╔═╡ 83d06bce-a30a-4936-afae-23bafa938f43
+loo_compare(["Continuous, normal, sqrt diff, midpoint log_lik, no Jacobian" => loos["sqrt_cont_noj"][2],
+	"Continuous, normal, diff, midpoint log_lik" => loos["cont_midp"][2]])
+
+# ╔═╡ 87e1bc20-83a2-4d6d-9c1a-cdce5e246a74
+loo_compare(["Continuous, normal, diff, proper log_lik" => loos["cont"][2],
+	"Discrete, latent normal, diff, proper log_lik" => loos["discr"][2],
+	"Continuous, normal, sqrt diff, proper log_lik, Jacobian" => loos["sqrt_cont"][2],
+	"Discrete, latent normal, sqrt diff, proper log_lik, Jacobian" => loos["sqrt_discr"][2]])
+
+# ╔═╡ afb8fd04-999e-4536-8a24-77e06ab0533c
+loo_compare(["Discrete model" => loos["discr"][2], "Continuous + midpoint log_lik" => loos["cont_midp"][2], "Continuous model" => loos["cont"][2]])
+
+# ╔═╡ c5b8d921-dcb9-4e46-9c4b-7e123c4ea43e
+let rng = Xoshiro(2)
+	function loo_pit_discrete(yrep, y, ll)
+		w = psis_weights(ll)[1]
+		[sum(w[:, i] .* (yrep[:, i] .< y[i])) + rand(rng) * sum(w[:, i] .* (yrep[:, i] .== y[i])) for i in eachindex(y)]
+	end
+	yrep_discr = draws_gq(θ -> yrep_discrete(m_discrete, θ, rng), r_discr)
+	yrep_sqrt_cont = draws_gq(θ -> (y = yrep_normal(m_sqrt_continuous, θ, rng); y .* abs.(y)), r_sqrt_cont)
+	z, lo, hi = pit_ecdf_band(64)
+	f = Figure(; size = (1000, 380))
+	for (c, (label, yrep, ll)) in enumerate([("Discrete, latent normal", yrep_discr, lls["discr"]),
+			("Continuous, sqrt diff", yrep_sqrt_cont, lls["sqrt_cont"])])
+		pit = sort(loo_pit_discrete(round.(yrep), dif, ll))
+		ax = Axis(f[1, c]; title = label, xlabel = "LOO-PIT", ylabel = "ECDF difference")
+		band!(ax, z, lo .- z, hi .- z; color = (:steelblue, 0.25))
+		lines!(ax, z, [count(<=(zi), pit) / 64 for zi in z] .- z; color = :black)
+	end
+	f
+end
+
+# ╔═╡ 906d856e-2f9e-41a3-8b84-241d520b6d7f
+begin
+	r_poweronly = dhmc_sample(m_discrete_poweronly, t_poweronly; rng = Xoshiro(1))
+	r_nopower = dhmc_sample(m_discrete_nopower, t_nopower; rng = Xoshiro(1))
+	r_pooled = dhmc_sample(m_discrete_pooled, t_pooled; rng = Xoshiro(1))
+	loos_d = ["Hier. w power score" => loos["discr"][2],
+		"Power score only" => psisloo(pointwise_loglik(θ -> loglik_terms(m_discrete_poweronly, θ), r_poweronly))[2],
+		"Hier. w/o power score" => psisloo(pointwise_loglik(θ -> loglik_terms(m_discrete_nopower, θ), r_nopower))[2],
+		"Pooled w/o power score" => psisloo(pointwise_loglik(θ -> loglik_terms(m_discrete_pooled, θ), r_pooled))[2]]
+	(mean_probability = DataFrame(model = first.(loos_d), probability = [exp(mean(l)) for l in last.(loos_d)]),
+	 comparison = loo_compare(loos_d))
+end
 
 # ╔═╡ a882d2bd-dcab-4035-aa87-99f55e0d4ea5
 begin

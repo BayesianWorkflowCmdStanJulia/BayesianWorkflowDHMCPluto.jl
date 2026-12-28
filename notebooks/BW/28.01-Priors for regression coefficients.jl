@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -142,26 +142,6 @@ end;
 standata(d; kw...) = (N = length(d.y), K = size(d.X, 2), X = d.X, y = d.y, loc_alpha = median(d.y),
 	scale_alpha = max(2.5, mad(d.y; normalize = true)), scale_sigma = max(2.5, mad(d.y; normalize = true)), kw...);
 
-# ╔═╡ ad8a64fd-a5cf-4d50-9eae-6163ee249b8f
-# Stan's generated quantities: the coefficients `b` (also when they are a transformed parameter)
-# and `R2`, added to the draws; `mu_of` and `ll_of` give the linear predictor and `log_lik`
-# (draws × observations)
-begin
-	mu_of(post, X) = post.alpha .+ Matrix(post[:, ["b.$k" for k in 1:size(X, 2)]]) * X'
-	ll_of(post, d) = logpdf.(Normal.(mu_of(post, d.X), post.sigma), permutedims(d.y))
-	function student_post(m, r)
-		post = posterior_df(r)
-		B = pointwise_loglik(θ -> coefs(m, θ), r)   # draws × K, in the order of posterior_df
-		for k in axes(B, 2)
-			post[!, "b.$k"] = B[:, k]
-		end
-		mu = mu_of(post, m.d.X)
-		v = vec(var(mu; dims = 2))
-		post.R2 = v ./ (v .+ post.sigma .^ 2)
-		post
-	end
-end;
-
 # ╔═╡ a5f8ceaa-72c4-463d-ab05-6f102e501993
 # LOO-R2 as in brms' loo_R2: PSIS-LOO means of the linear predictor and Bayesian bootstrap draws
 function loo_R2(mu, ll, y; nb = 4000, rng = Xoshiro(1))
@@ -173,15 +153,6 @@ function loo_R2(mu, ll, y; nb = 4000, rng = Xoshiro(1))
 		1 - vw(e) / vw(y)
 	end
 end;
-
-# ╔═╡ ca7a8444-45a3-4a2d-8234-2840c2a59538
-begin
-	m_flat = StudentNormal(standata(mat; scale_b = 0.0))
-	r_flat = dhmc_sample(m_flat, t_normal(26); rng = Xoshiro(1), ad = :ReverseDiff)
-	post_flat = student_post(m_flat, r_flat)
-	r2_flat = loo_R2(mu_of(post_flat, mat.X), ll_of(post_flat, mat), mat.y)
-	(bayes_R2 = round(mean(post_flat.R2); digits = 2), loo_R2 = round(mean(r2_flat); digits = 2))
-end
 
 # ╔═╡ a2f55c27-e34c-47ce-a5ba-8af0013f094d
 md"
@@ -205,15 +176,6 @@ function areas!(ax, draws::AbstractMatrix, names; prob = 0.5, prob_outer = 0.98)
 	ax.yticks = (n:-1:1, names)
 	ax
 end;
-
-# ╔═╡ d34c3dfa-82f4-41a4-a4a1-b42c8c764b13
-let
-	f = Figure(; size = (700, 650))
-	ax = Axis(f[1, 1]; xlabel = "Coefficient")
-	areas!(ax, Matrix(post_flat[:, ["b.$k" for k in 1:26]]), predictors)
-	xlims!(ax, -1.5, 1.5)
-	f
-end
 
 # ╔═╡ 40699a5a-0fa9-4987-9073-4b38d8c67296
 md"
@@ -364,6 +326,44 @@ begin
 	end
 	t_r2d2(K) = as((alpha = asℝ, z = as(Array, K), R2_prior = as𝕀, phi = UnitSimplex(K), sigma = asℝ₊))
 end;
+
+# ╔═╡ ad8a64fd-a5cf-4d50-9eae-6163ee249b8f
+# Stan's generated quantities: the coefficients `b` (also when they are a transformed parameter)
+# and `R2`, added to the draws; `mu_of` and `ll_of` give the linear predictor and `log_lik`
+# (draws × observations)
+begin
+	mu_of(post, X) = post.alpha .+ Matrix(post[:, ["b.$k" for k in 1:size(X, 2)]]) * X'
+	ll_of(post, d) = logpdf.(Normal.(mu_of(post, d.X), post.sigma), permutedims(d.y))
+	function student_post(m, r)
+		post = posterior_df(r)
+		B = pointwise_loglik(θ -> coefs(m, θ), r)   # draws × K, in the order of posterior_df
+		for k in axes(B, 2)
+			post[!, "b.$k"] = B[:, k]
+		end
+		mu = mu_of(post, m.d.X)
+		v = vec(var(mu; dims = 2))
+		post.R2 = v ./ (v .+ post.sigma .^ 2)
+		post
+	end
+end;
+
+# ╔═╡ ca7a8444-45a3-4a2d-8234-2840c2a59538
+begin
+	m_flat = StudentNormal(standata(mat; scale_b = 0.0))
+	r_flat = dhmc_sample(m_flat, t_normal(26); rng = Xoshiro(1), ad = :ReverseDiff)
+	post_flat = student_post(m_flat, r_flat)
+	r2_flat = loo_R2(mu_of(post_flat, mat.X), ll_of(post_flat, mat), mat.y)
+	(bayes_R2 = round(mean(post_flat.R2); digits = 2), loo_R2 = round(mean(r2_flat); digits = 2))
+end
+
+# ╔═╡ d34c3dfa-82f4-41a4-a4a1-b42c8c764b13
+let
+	f = Figure(; size = (700, 650))
+	ax = Axis(f[1, 1]; xlabel = "Coefficient")
+	areas!(ax, Matrix(post_flat[:, ["b.$k" for k in 1:26]]), predictors)
+	xlims!(ax, -1.5, 1.5)
+	f
+end
 
 # ╔═╡ 1ec989ae-90b2-4f3a-be43-d1b3dd0a1154
 r2d2_prior = (mean_R2 = 1 / 3, prec_R2 = 3.0, cons_D2 = 0.5);
