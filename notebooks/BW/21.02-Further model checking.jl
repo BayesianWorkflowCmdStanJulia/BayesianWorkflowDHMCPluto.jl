@@ -74,6 +74,56 @@ md"
 ###### The DynamicHMC models share the data of the Stan programs, including their `transformed data`, in a `DogsData` struct, and `dogs_post` computes Stan's generated quantities `p`, `log_lik` and `y_rep` from the draws (see notebook 21.01).
 "
 
+# ╔═╡ f59ff3a6-74df-451b-a299-440e10fa986e
+# the dogs data and models of chapter 21
+begin
+	# The data of the Stan programs and their transformed data: the numbers of previous
+	# shocks (prev_shock) and avoidances (prev_avoid) before each trial, time centered
+	# at tbar = 13.5, and the outcomes of trials 2..T_obs (those in the likelihood).
+	struct DogsData
+		J::Int
+		T::Int
+		T_obs::Int
+		y::Matrix{Int}                # J × T, 1 = shock
+		Y::Matrix{Float64}            # J × (T_obs - 1): y[:, 2:T_obs]
+		PS::Matrix{Float64}           # J × T, prev_shock
+		PA::Matrix{Float64}           # J × T, prev_avoid
+		tc::Vector{Float64}           # t - tbar, t = 1..T
+	end
+	function DogsData(y::AbstractMatrix{<:Integer}, T_obs::Integer = size(y, 2))
+		J, T = size(y)
+		PS, PA = zeros(J, T), zeros(J, T)
+		for t in 2:T
+			PS[:, t] = PS[:, t - 1] .+ y[:, t - 1]
+			PA[:, t] = PA[:, t - 1] .+ 1 .- y[:, t - 1]
+		end
+		DogsData(J, T, T_obs, Matrix{Int}(y), Float64.(y[:, 2:T_obs]), PS, PA, collect((1:T) .- 13.5))
+	end
+	DogsData(data::NamedTuple) = DogsData(data.y, data.T_obs)
+	# the trials in the likelihood
+	obs_trials(d::DogsData) = 2:d.T_obs
+	# sums of Bernoulli log probabilities: bernoulli_logit_sum and bernoulli_log_sum of the support package
+	# Stan's student_t_lpdf(x | 3, 0, s)
+	student_t3_lpdf(x, s) = logpdf(TDist(3), x / s) - log(s)
+	# simulate the dogs of the logarithmic model trial by trial, given each dog's a and b
+	function simulate_dogs(a, b, T; rng)
+		y = zeros(Int, length(a), T)
+		for j in eachindex(a)
+			ps, pa = 0, 0
+			y[j, 1] = 1
+			for t in 2:T
+				ps += y[j, t - 1]
+				pa += 1 - y[j, t - 1]
+				y[j, t] = rand(rng) < a[j]^ps * b[j]^pa
+			end
+		end
+		y
+	end
+end;
+
+# ╔═╡ d8ae3121-bd4a-4642-8999-10dfeff26126
+dogs = DogsData(dogs_data);
+
 # ╔═╡ 9d847672-ee83-4e15-af34-040e82f08b7b
 md"""
 **Model 0h**, hierarchical logistic regression.
@@ -133,6 +183,27 @@ generated quantities {
 ```
 ###### The DynamicHMC translation (as in notebook 21.01): `U = CorrCholeskyFactor(2)` is ``L^T``, `lkj_corr_cholesky_lpdf(L | 1)` is ``\log(1/2)``.
 """
+
+# ╔═╡ b63bc6ff-3d08-43c0-b64b-1daeeb9c5bcc
+begin
+	struct DogsM0h
+		d::DogsData
+	end
+	function dogs_eta(m::DogsM0h, θ, ts)
+		(; Intercept, beta, sd_dog, U, z) = θ
+		r1 = sd_dog[1] .* z[1, :]
+		r2 = sd_dog[2] .* (U[1, 2] .* z[1, :] .+ U[2, 2] .* z[2, :])
+		(Intercept .+ r1) .+ (beta .+ r2) .* m.d.tc[ts]'
+	end
+	dogs_lprior(m::DogsM0h, θ) = student_t3_lpdf(θ.Intercept, 2.5) + logpdf(Normal(0, 1), θ.beta) +
+		student_t3_lpdf(θ.sd_dog[1], 2.5) + student_t3_lpdf(θ.sd_dog[2], 2.5) + log(1 / 2)
+	(m::DogsM0h)(θ) = dogs_lprior(m, θ) - dot(θ.z, θ.z) / 2 +
+		bernoulli_logit_sum(m.d.Y, dogs_eta(m, θ, obs_trials(m.d)))
+	dogs_p(m::DogsM0h, θ) = logistic.(dogs_eta(m, θ, 1:m.d.T))
+	dogs_gq(m::DogsM0h, θ) = (cor_dog = θ.U[1, 2], lprior = dogs_lprior(m, θ))
+	t_dogs_m0h(J) = as((Intercept = asℝ, beta = asℝ, sd_dog = as(Vector, asℝ₊, 2),
+		U = CorrCholeskyFactor(2), z = as(Array, 2, J)))
+end;
 
 # ╔═╡ 44263631-fc3d-4dd8-8044-a034e64fb521
 md"""
@@ -231,51 +302,9 @@ begin
 		U = CorrCholeskyFactor(2), z = as(Array, J, 2)))
 end;
 
-# ╔═╡ f59ff3a6-74df-451b-a299-440e10fa986e
-# the dogs data and models of chapter 21
+# ╔═╡ 5d49ec10-ec47-4e12-a471-37b63a7c73a9
+# the draws with Stan's generated quantities (in its own cell: it calls the model cells, which use the cell above)
 begin
-	# The data of the Stan programs and their transformed data: the numbers of previous
-	# shocks (prev_shock) and avoidances (prev_avoid) before each trial, time centered
-	# at tbar = 13.5, and the outcomes of trials 2..T_obs (those in the likelihood).
-	struct DogsData
-		J::Int
-		T::Int
-		T_obs::Int
-		y::Matrix{Int}                # J × T, 1 = shock
-		Y::Matrix{Float64}            # J × (T_obs - 1): y[:, 2:T_obs]
-		PS::Matrix{Float64}           # J × T, prev_shock
-		PA::Matrix{Float64}           # J × T, prev_avoid
-		tc::Vector{Float64}           # t - tbar, t = 1..T
-	end
-	function DogsData(y::AbstractMatrix{<:Integer}, T_obs::Integer = size(y, 2))
-		J, T = size(y)
-		PS, PA = zeros(J, T), zeros(J, T)
-		for t in 2:T
-			PS[:, t] = PS[:, t - 1] .+ y[:, t - 1]
-			PA[:, t] = PA[:, t - 1] .+ 1 .- y[:, t - 1]
-		end
-		DogsData(J, T, T_obs, Matrix{Int}(y), Float64.(y[:, 2:T_obs]), PS, PA, collect((1:T) .- 13.5))
-	end
-	DogsData(data::NamedTuple) = DogsData(data.y, data.T_obs)
-	# the trials in the likelihood
-	obs_trials(d::DogsData) = 2:d.T_obs
-	# sums of Bernoulli log probabilities: bernoulli_logit_sum and bernoulli_log_sum of the support package
-	# Stan's student_t_lpdf(x | 3, 0, s)
-	student_t3_lpdf(x, s) = logpdf(TDist(3), x / s) - log(s)
-	# simulate the dogs of the logarithmic model trial by trial, given each dog's a and b
-	function simulate_dogs(a, b, T; rng)
-		y = zeros(Int, length(a), T)
-		for j in eachindex(a)
-			ps, pa = 0, 0
-			y[j, 1] = 1
-			for t in 2:T
-				ps += y[j, t - 1]
-				pa += 1 - y[j, t - 1]
-				y[j, t] = rand(rng) < a[j]^ps * b[j]^pa
-			end
-		end
-		y
-	end
 	# Stan's generated quantities: each model has a method `dogs_p(m, θ)` (the J × T matrix of
 	# shock probabilities p) and `dogs_gq(m, θ)` (a NamedTuple of the other quantities);
 	# y_rep is drawn from p, or trial by trial by `dogs_yrep` for the logarithmic models.
@@ -318,30 +347,6 @@ begin
 		end
 		post
 	end
-end;
-
-# ╔═╡ d8ae3121-bd4a-4642-8999-10dfeff26126
-dogs = DogsData(dogs_data);
-
-# ╔═╡ b63bc6ff-3d08-43c0-b64b-1daeeb9c5bcc
-begin
-	struct DogsM0h
-		d::DogsData
-	end
-	function dogs_eta(m::DogsM0h, θ, ts)
-		(; Intercept, beta, sd_dog, U, z) = θ
-		r1 = sd_dog[1] .* z[1, :]
-		r2 = sd_dog[2] .* (U[1, 2] .* z[1, :] .+ U[2, 2] .* z[2, :])
-		(Intercept .+ r1) .+ (beta .+ r2) .* m.d.tc[ts]'
-	end
-	dogs_lprior(m::DogsM0h, θ) = student_t3_lpdf(θ.Intercept, 2.5) + logpdf(Normal(0, 1), θ.beta) +
-		student_t3_lpdf(θ.sd_dog[1], 2.5) + student_t3_lpdf(θ.sd_dog[2], 2.5) + log(1 / 2)
-	(m::DogsM0h)(θ) = dogs_lprior(m, θ) - dot(θ.z, θ.z) / 2 +
-		bernoulli_logit_sum(m.d.Y, dogs_eta(m, θ, obs_trials(m.d)))
-	dogs_p(m::DogsM0h, θ) = logistic.(dogs_eta(m, θ, 1:m.d.T))
-	dogs_gq(m::DogsM0h, θ) = (cor_dog = θ.U[1, 2], lprior = dogs_lprior(m, θ))
-	t_dogs_m0h(J) = as((Intercept = asℝ, beta = asℝ, sd_dog = as(Vector, asℝ₊, 2),
-		U = CorrCholeskyFactor(2), z = as(Array, 2, J)))
 end;
 
 # ╔═╡ b8f2d5b8-cd49-4615-b6ef-7d2fec9fdb8e
@@ -676,6 +681,7 @@ end
 # ╠═82e0d764-26b6-46d6-896c-b09da1e554ef
 # ╟─e0c0ddda-6652-4ff0-91a8-4165cc1e3451
 # ╠═f59ff3a6-74df-451b-a299-440e10fa986e
+# ╠═5d49ec10-ec47-4e12-a471-37b63a7c73a9
 # ╠═d8ae3121-bd4a-4642-8999-10dfeff26126
 # ╟─9d847672-ee83-4e15-af34-040e82f08b7b
 # ╠═b63bc6ff-3d08-43c0-b64b-1daeeb9c5bcc
