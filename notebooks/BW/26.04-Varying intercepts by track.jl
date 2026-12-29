@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -18,66 +18,6 @@ begin
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
 	using BayesianWorkflowDHMCPlutoSupport
 end
-
-# ╔═╡ a07a3b25-dfe9-4d94-9684-8388e0c4e1cc
-md" ## Chapter 26.4 - Model building with latent variables: varying intercepts by track in the transition probabilities."
-
-# ╔═╡ 8cb7f3cc-bdb7-4722-a687-b324aec10458
-md" ##### Set page layout for notebook."
-
-# ╔═╡ 6b7e9484-3be1-4ed9-b297-645e12d45660
-notebook_layout()
-
-# ╔═╡ 62d692a5-7b6d-4a6d-ab26-3cef682f059b
-md"""
-The covariate HMM for the white shark movements of notebook 26.03 gets varying intercepts by track in the transition probabilities, with a non-centered parameterization. The Stan programs are translated to DynamicHMC.jl models; the Stan programs themselves run in the comparison section at the end.
-"""
-
-# ╔═╡ 5088dcb4-d3fe-4b7f-acd9-49a417b4ed1b
-begin
-	# positions every 5 minutes; tracks are split at gaps of more than 30 minutes
-	sharks = CSV.read(bw_datadir("sharks", "whiteshark_tracks.csv"), DataFrame;
-		stripwhitespace = false, types = Dict(:dateTime => String))
-	# great-circle distance (km) and initial bearing between two positions, as `moveHMM::prepData(type = "LL")`
-	function gcdist(lon1, lat1, lon2, lat2)
-		φ1, φ2, Δφ, Δλ = deg2rad(lat1), deg2rad(lat2), deg2rad(lat2 - lat1), deg2rad(lon2 - lon1)
-		2 * 6371.0 * asin(sqrt(sin(Δφ / 2)^2 + cos(φ1) * cos(φ2) * sin(Δλ / 2)^2))
-	end
-	function bearing(lon1, lat1, lon2, lat2)
-		φ1, φ2, Δλ = deg2rad(lat1), deg2rad(lat2), deg2rad(lon2 - lon1)
-		atan(sin(Δλ) * cos(φ2), cos(φ1) * sin(φ2) - sin(φ1) * cos(φ2) * cos(Δλ))
-	end
-	wrap_angle(a) = mod(a + π, 2π) - π
-	# step t goes from position t to t + 1, the turning angle at t uses positions t - 1, t and t + 1
-	let d = sharks, n = nrow(d)
-		same(t, u) = d.SharksexTrackNo[t] == d.SharksexTrackNo[u] && !ismissing(d.Lat[t]) && !ismissing(d.Lat[u])
-		d.step = Vector{Union{Missing, Float64}}(missing, n)
-		d.angle = Vector{Union{Missing, Float64}}(missing, n)
-		for t in 1:(n - 1)
-			same(t, t + 1) || continue
-			d.step[t] = gcdist(d.Long[t], d.Lat[t], d.Long[t + 1], d.Lat[t + 1])
-			if t > 1 && same(t - 1, t) && d.step[t] > 0 && gcdist(d.Long[t - 1], d.Lat[t - 1], d.Long[t], d.Lat[t]) > 0
-				d.angle[t] = wrap_angle(bearing(d.Long[t], d.Lat[t], d.Long[t + 1], d.Lat[t + 1]) -
-					bearing(d.Long[t - 1], d.Lat[t - 1], d.Long[t], d.Lat[t]))
-			end
-		end
-	end
-	# as in the book: drop two short tracks, code missing values and 4 steps over 1.5 km as -100
-	ws = filter(r -> !(r.SharksexTrackNo in ("WSF9 T4", "WSF9 T3 B ")), sharks)
-	steplength = [ismissing(x) || x > 1.5 ? -100.0 : x for x in ws.step]
-	turnangle = [ismissing(x) ? -100.0 : x for x in ws.angle]
-	track_names = sort(unique(ws.SharksexTrackNo))
-	track_index = [findfirst(==(s), track_names) for s in ws.SharksexTrackNo]
-	minute_of_day = [parse(Int, x[12:13]) * 60 + parse(Int, x[15:16]) for x in ws.dateTime]
-	hmm_data = (Nstates = 2, Tlen = nrow(ws), track_index, steplength, angle = turnangle, Ntracks = length(track_names))
-	(observations = nrow(ws), tracks = length(track_names), sharks = length(unique(ws.SharkName)),
-		steps = count(>=(0), steplength), zero_steps = count(==(0), steplength), angles = count(>(-π), turnangle))
-end
-
-# ╔═╡ 91924efd-1a48-437c-881f-7ce9862a1236
-md"
-The forward algorithm and the state-dependent log densities, as in notebook 26.01 (see there for the details):
-"
 
 # ╔═╡ 644ce92b-ca1a-4008-8329-009616ad8ab4
 begin
@@ -149,6 +89,161 @@ begin
 		sum(x -> logpdf(TDist(3), x), sigma) + sum(x -> logpdf(Beta(10, 1), x), mixp) +
 		sum(x -> logpdf(Normal(0, 1), x), xangle) + sum(x -> logpdf(Normal(0, 0.5), x), yangle)
 end;
+
+# ╔═╡ 5c358f7b-ddb0-4a35-b617-f0d3210e8ce6
+begin
+	using BayesianWorkflowDHMCPlutoSupport: ForwardDiff
+	struct SharkHMMCRE
+		d::SharkData
+		X::Matrix{Float64}               # the covariates, transposed: column t is Stan's covs[t]
+		tracks::Vector{UnitRange{Int}}   # the observations of each track
+		shark_index::Vector{Int}         # Stan's shark_index, one per track
+	end
+	function SharkHMMCRE(data::NamedTuple)
+		d = SharkData(data)
+		starts = findall(d.first)
+		stops = [starts[2:end] .- 1; length(d.first)]
+		all(k -> allequal(data.shark_index[starts[k]:stops[k]]), eachindex(starts)) ||
+			error("shark_index must be constant within a track")
+		SharkHMMCRE(d, permutedims(data.covs), [a:b for (a, b) in zip(starts, stops)], data.shark_index[starts])
+	end
+	# the priors of the parameters shared by all tracks, and of all parameters (std_normal() for the raw intercepts)
+	cre_shared_prior(θ) = sum(x -> logpdf(Normal(0.15, 0.05), x), θ.mu) + hmm_prior(θ.sigma, θ.mixp, θ.xangle, θ.yangle) +
+		sum(x -> logpdf(Normal(0, 1), x), θ.beta) +
+		sum(x -> logpdf(Normal(-2, 1), x), θ.mu_tpm) + sum(x -> logpdf(Normal(0.2, 0.5), x), θ.sigma_tpm)
+	cre_prior(θ) = cre_shared_prior(θ) + sum(x -> logpdf(Normal(0, 1), x), θ.randeff_tpm_raw)
+	# the log likelihood of track k, given the parameters shared by all tracks (g) and the two raw
+	# intercepts of the track's shark: randeff_tpm = mu_tpm + sigma_tpm * randeff_tpm_raw
+	function track_loglik(m::SharkHMMCRE, k, g, raw1, raw2)
+		e1 = Emission(g.mu[1], g.sigma[1], g.mixp[1], g.xangle[1], g.yangle[1])
+		e2 = Emission(g.mu[2], g.sigma[2], g.mixp[2], g.xangle[2], g.yangle[2])
+		re1, re2 = g.mu_tpm[1] + g.sigma_tpm[1] * raw1, g.mu_tpm[2] + g.sigma_tpm[2] * raw2
+		logtpm(t) = logtpm_logit(linpred(m.X, g.beta, 1, t, re1), linpred(m.X, g.beta, 2, t, re2))
+		hmm_loglik(m.d, e1, e2, log(g.initial_dist[1]), log(g.initial_dist[2]), logtpm, m.tracks[k])
+	end
+	(m::SharkHMMCRE)(θ) = cre_prior(θ) +
+		sum(k -> track_loglik(m, k, θ, θ.randeff_tpm_raw[1, m.shark_index[k]], θ.randeff_tpm_raw[2, m.shark_index[k]]),
+			eachindex(m.tracks))
+	# the parameters shared by all tracks first, so they are the first coordinates of the unconstrained vector
+	cre_shared = (mu = as(Vector, asℝ₊, 2), sigma = as(Vector, asℝ₊, 2), mixp = as(Vector, as𝕀, 2),
+		xangle = as(Vector, 2), yangle = as(Vector, 2), beta = as(Array, 2, 4), initial_dist = UnitSimplex(2),
+		mu_tpm = as(Vector, 2), sigma_tpm = as(Vector, asℝ₊, 2))
+	t_cre_shared = as(cre_shared)
+	t_cre(nsharks) = as((cre_shared..., randeff_tpm_raw = as(Array, 2, nsharks)))
+
+	# The gradient, track by track: the log likelihood of a track depends on the 23 shared parameters
+	# and the 2 raw intercepts of its shark only, so ForwardDiff differentiates it with respect to
+	# these 25 numbers, in one pass. The priors of the shared parameters and the log Jacobian use
+	# ForwardDiff on the 23 shared parameters; the raw intercepts are not transformed and have
+	# std_normal() priors, with gradient -x.
+	struct TrackwiseGradient{M, T, P}
+		m::M
+		t::T
+		∇prior::P
+		ng::Int     # number of unconstrained shared parameters
+	end
+	TrackwiseGradient(m, t) = TrackwiseGradient(m, t,
+		BayesianWorkflowDHMCPlutoSupport.ADgradient(:ForwardDiff, TransformedLogDensity(t_cre_shared, cre_shared_prior)),
+		TransformVariables.dimension(t_cre_shared))
+	LogDensityProblems.dimension(p::TrackwiseGradient) = TransformVariables.dimension(p.t)
+	LogDensityProblems.capabilities(::Type{<:TrackwiseGradient}) = LogDensityProblems.LogDensityOrder{1}()
+	# z: the unconstrained shared parameters, then the two raw intercepts
+	track_loglik_z(p::TrackwiseGradient, k, z) =
+		track_loglik(p.m, k, TransformVariables.transform(t_cre_shared, view(z, 1:p.ng)), z[p.ng + 1], z[p.ng + 2])
+	# position of randeff_tpm_raw[1, j] in the unconstrained vector (column-major)
+	raw_index(p::TrackwiseGradient, k) = p.ng + 2 * p.m.shark_index[k] - 1
+	function LogDensityProblems.logdensity(p::TrackwiseGradient, x)
+		lp = LogDensityProblems.logdensity(p.∇prior, x[1:p.ng]) + sum(r -> logpdf(Normal(0, 1), r), view(x, (p.ng + 1):length(x)))
+		z = x[1:(p.ng + 2)]
+		for k in eachindex(p.m.tracks)
+			i = raw_index(p, k)
+			z[p.ng + 1], z[p.ng + 2] = x[i], x[i + 1]
+			lp += track_loglik_z(p, k, z)
+		end
+		lp
+	end
+	function LogDensityProblems.logdensity_and_gradient(p::TrackwiseGradient, x)
+		ng = p.ng
+		lp, ∇shared = LogDensityProblems.logdensity_and_gradient(p.∇prior, x[1:ng])
+		lp += sum(r -> logpdf(Normal(0, 1), r), view(x, (ng + 1):length(x)))
+		∇ = [∇shared; -x[(ng + 1):end]]
+		z = x[1:(ng + 2)]
+		res = ForwardDiff.DiffResults.GradientResult(similar(z))
+		chunk = ForwardDiff.Chunk{25}()    # ng + 2 = 25
+		for k in eachindex(p.m.tracks)
+			i = raw_index(p, k)
+			z[ng + 1], z[ng + 2] = x[i], x[i + 1]
+			g(zz) = track_loglik_z(p, k, zz)
+			ForwardDiff.gradient!(res, g, z, ForwardDiff.GradientConfig(g, z, chunk))
+			lp += ForwardDiff.DiffResults.value(res)
+			gk = ForwardDiff.DiffResults.gradient(res)
+			∇[1:ng] .+= view(gk, 1:ng)
+			∇[i] += gk[ng + 1]
+			∇[i + 1] += gk[ng + 2]
+		end
+		lp, ∇
+	end
+end;
+
+# ╔═╡ a07a3b25-dfe9-4d94-9684-8388e0c4e1cc
+md" ## Chapter 26.4 - Model building with latent variables: varying intercepts by track in the transition probabilities."
+
+# ╔═╡ 8cb7f3cc-bdb7-4722-a687-b324aec10458
+md" ##### Set page layout for notebook."
+
+# ╔═╡ 6b7e9484-3be1-4ed9-b297-645e12d45660
+notebook_layout()
+
+# ╔═╡ 62d692a5-7b6d-4a6d-ab26-3cef682f059b
+md"""
+The covariate HMM for the white shark movements of notebook 26.03 gets varying intercepts by track in the transition probabilities, with a non-centered parameterization. The Stan programs are translated to DynamicHMC.jl models; the Stan programs themselves run in the comparison section at the end.
+"""
+
+# ╔═╡ 5088dcb4-d3fe-4b7f-acd9-49a417b4ed1b
+begin
+	# positions every 5 minutes; tracks are split at gaps of more than 30 minutes
+	sharks = CSV.read(bw_datadir("sharks", "whiteshark_tracks.csv"), DataFrame;
+		stripwhitespace = false, types = Dict(:dateTime => String))
+	# great-circle distance (km) and initial bearing between two positions, as `moveHMM::prepData(type = "LL")`
+	function gcdist(lon1, lat1, lon2, lat2)
+		φ1, φ2, Δφ, Δλ = deg2rad(lat1), deg2rad(lat2), deg2rad(lat2 - lat1), deg2rad(lon2 - lon1)
+		2 * 6371.0 * asin(sqrt(sin(Δφ / 2)^2 + cos(φ1) * cos(φ2) * sin(Δλ / 2)^2))
+	end
+	function bearing(lon1, lat1, lon2, lat2)
+		φ1, φ2, Δλ = deg2rad(lat1), deg2rad(lat2), deg2rad(lon2 - lon1)
+		atan(sin(Δλ) * cos(φ2), cos(φ1) * sin(φ2) - sin(φ1) * cos(φ2) * cos(Δλ))
+	end
+	wrap_angle(a) = mod(a + π, 2π) - π
+	# step t goes from position t to t + 1, the turning angle at t uses positions t - 1, t and t + 1
+	let d = sharks, n = nrow(d)
+		same(t, u) = d.SharksexTrackNo[t] == d.SharksexTrackNo[u] && !ismissing(d.Lat[t]) && !ismissing(d.Lat[u])
+		d.step = Vector{Union{Missing, Float64}}(missing, n)
+		d.angle = Vector{Union{Missing, Float64}}(missing, n)
+		for t in 1:(n - 1)
+			same(t, t + 1) || continue
+			d.step[t] = gcdist(d.Long[t], d.Lat[t], d.Long[t + 1], d.Lat[t + 1])
+			if t > 1 && same(t - 1, t) && d.step[t] > 0 && gcdist(d.Long[t - 1], d.Lat[t - 1], d.Long[t], d.Lat[t]) > 0
+				d.angle[t] = wrap_angle(bearing(d.Long[t], d.Lat[t], d.Long[t + 1], d.Lat[t + 1]) -
+					bearing(d.Long[t - 1], d.Lat[t - 1], d.Long[t], d.Lat[t]))
+			end
+		end
+	end
+	# as in the book: drop two short tracks, code missing values and 4 steps over 1.5 km as -100
+	ws = filter(r -> !(r.SharksexTrackNo in ("WSF9 T4", "WSF9 T3 B ")), sharks)
+	steplength = [ismissing(x) || x > 1.5 ? -100.0 : x for x in ws.step]
+	turnangle = [ismissing(x) ? -100.0 : x for x in ws.angle]
+	track_names = sort(unique(ws.SharksexTrackNo))
+	track_index = [findfirst(==(s), track_names) for s in ws.SharksexTrackNo]
+	minute_of_day = [parse(Int, x[12:13]) * 60 + parse(Int, x[15:16]) for x in ws.dateTime]
+	hmm_data = (Nstates = 2, Tlen = nrow(ws), track_index, steplength, angle = turnangle, Ntracks = length(track_names))
+	(observations = nrow(ws), tracks = length(track_names), sharks = length(unique(ws.SharkName)),
+		steps = count(>=(0), steplength), zero_steps = count(==(0), steplength), angles = count(>(-π), turnangle))
+end
+
+# ╔═╡ 91924efd-1a48-437c-881f-7ce9862a1236
+md"
+The forward algorithm and the state-dependent log densities, as in notebook 26.01 (see there for the details):
+"
 
 # ╔═╡ 8c82ad5d-7ef4-4e45-bc42-7aff2daa7d37
 md"
@@ -561,101 +656,6 @@ model {
 }
 ```
 """
-
-# ╔═╡ 5c358f7b-ddb0-4a35-b617-f0d3210e8ce6
-begin
-	using BayesianWorkflowDHMCPlutoSupport: ForwardDiff
-	struct SharkHMMCRE
-		d::SharkData
-		X::Matrix{Float64}               # the covariates, transposed: column t is Stan's covs[t]
-		tracks::Vector{UnitRange{Int}}   # the observations of each track
-		shark_index::Vector{Int}         # Stan's shark_index, one per track
-	end
-	function SharkHMMCRE(data::NamedTuple)
-		d = SharkData(data)
-		starts = findall(d.first)
-		stops = [starts[2:end] .- 1; length(d.first)]
-		all(k -> allequal(data.shark_index[starts[k]:stops[k]]), eachindex(starts)) ||
-			error("shark_index must be constant within a track")
-		SharkHMMCRE(d, permutedims(data.covs), [a:b for (a, b) in zip(starts, stops)], data.shark_index[starts])
-	end
-	# the priors of the parameters shared by all tracks, and of all parameters (std_normal() for the raw intercepts)
-	cre_shared_prior(θ) = sum(x -> logpdf(Normal(0.15, 0.05), x), θ.mu) + hmm_prior(θ.sigma, θ.mixp, θ.xangle, θ.yangle) +
-		sum(x -> logpdf(Normal(0, 1), x), θ.beta) +
-		sum(x -> logpdf(Normal(-2, 1), x), θ.mu_tpm) + sum(x -> logpdf(Normal(0.2, 0.5), x), θ.sigma_tpm)
-	cre_prior(θ) = cre_shared_prior(θ) + sum(x -> logpdf(Normal(0, 1), x), θ.randeff_tpm_raw)
-	# the log likelihood of track k, given the parameters shared by all tracks (g) and the two raw
-	# intercepts of the track's shark: randeff_tpm = mu_tpm + sigma_tpm * randeff_tpm_raw
-	function track_loglik(m::SharkHMMCRE, k, g, raw1, raw2)
-		e1 = Emission(g.mu[1], g.sigma[1], g.mixp[1], g.xangle[1], g.yangle[1])
-		e2 = Emission(g.mu[2], g.sigma[2], g.mixp[2], g.xangle[2], g.yangle[2])
-		re1, re2 = g.mu_tpm[1] + g.sigma_tpm[1] * raw1, g.mu_tpm[2] + g.sigma_tpm[2] * raw2
-		logtpm(t) = logtpm_logit(linpred(m.X, g.beta, 1, t, re1), linpred(m.X, g.beta, 2, t, re2))
-		hmm_loglik(m.d, e1, e2, log(g.initial_dist[1]), log(g.initial_dist[2]), logtpm, m.tracks[k])
-	end
-	(m::SharkHMMCRE)(θ) = cre_prior(θ) +
-		sum(k -> track_loglik(m, k, θ, θ.randeff_tpm_raw[1, m.shark_index[k]], θ.randeff_tpm_raw[2, m.shark_index[k]]),
-			eachindex(m.tracks))
-	# the parameters shared by all tracks first, so they are the first coordinates of the unconstrained vector
-	cre_shared = (mu = as(Vector, asℝ₊, 2), sigma = as(Vector, asℝ₊, 2), mixp = as(Vector, as𝕀, 2),
-		xangle = as(Vector, 2), yangle = as(Vector, 2), beta = as(Array, 2, 4), initial_dist = UnitSimplex(2),
-		mu_tpm = as(Vector, 2), sigma_tpm = as(Vector, asℝ₊, 2))
-	t_cre_shared = as(cre_shared)
-	t_cre(nsharks) = as((cre_shared..., randeff_tpm_raw = as(Array, 2, nsharks)))
-
-	# The gradient, track by track: the log likelihood of a track depends on the 23 shared parameters
-	# and the 2 raw intercepts of its shark only, so ForwardDiff differentiates it with respect to
-	# these 25 numbers, in one pass. The priors of the shared parameters and the log Jacobian use
-	# ForwardDiff on the 23 shared parameters; the raw intercepts are not transformed and have
-	# std_normal() priors, with gradient -x.
-	struct TrackwiseGradient{M, T, P}
-		m::M
-		t::T
-		∇prior::P
-		ng::Int     # number of unconstrained shared parameters
-	end
-	TrackwiseGradient(m, t) = TrackwiseGradient(m, t,
-		BayesianWorkflowDHMCPlutoSupport.ADgradient(:ForwardDiff, TransformedLogDensity(t_cre_shared, cre_shared_prior)),
-		TransformVariables.dimension(t_cre_shared))
-	LogDensityProblems.dimension(p::TrackwiseGradient) = TransformVariables.dimension(p.t)
-	LogDensityProblems.capabilities(::Type{<:TrackwiseGradient}) = LogDensityProblems.LogDensityOrder{1}()
-	# z: the unconstrained shared parameters, then the two raw intercepts
-	track_loglik_z(p::TrackwiseGradient, k, z) =
-		track_loglik(p.m, k, TransformVariables.transform(t_cre_shared, view(z, 1:p.ng)), z[p.ng + 1], z[p.ng + 2])
-	# position of randeff_tpm_raw[1, j] in the unconstrained vector (column-major)
-	raw_index(p::TrackwiseGradient, k) = p.ng + 2 * p.m.shark_index[k] - 1
-	function LogDensityProblems.logdensity(p::TrackwiseGradient, x)
-		lp = LogDensityProblems.logdensity(p.∇prior, x[1:p.ng]) + sum(r -> logpdf(Normal(0, 1), r), view(x, (p.ng + 1):length(x)))
-		z = x[1:(p.ng + 2)]
-		for k in eachindex(p.m.tracks)
-			i = raw_index(p, k)
-			z[p.ng + 1], z[p.ng + 2] = x[i], x[i + 1]
-			lp += track_loglik_z(p, k, z)
-		end
-		lp
-	end
-	function LogDensityProblems.logdensity_and_gradient(p::TrackwiseGradient, x)
-		ng = p.ng
-		lp, ∇shared = LogDensityProblems.logdensity_and_gradient(p.∇prior, x[1:ng])
-		lp += sum(r -> logpdf(Normal(0, 1), r), view(x, (ng + 1):length(x)))
-		∇ = [∇shared; -x[(ng + 1):end]]
-		z = x[1:(ng + 2)]
-		res = ForwardDiff.DiffResults.GradientResult(similar(z))
-		chunk = ForwardDiff.Chunk{25}()    # ng + 2 = 25
-		for k in eachindex(p.m.tracks)
-			i = raw_index(p, k)
-			z[ng + 1], z[ng + 2] = x[i], x[i + 1]
-			g(zz) = track_loglik_z(p, k, zz)
-			ForwardDiff.gradient!(res, g, z, ForwardDiff.GradientConfig(g, z, chunk))
-			lp += ForwardDiff.DiffResults.value(res)
-			gk = ForwardDiff.DiffResults.gradient(res)
-			∇[1:ng] .+= view(gk, 1:ng)
-			∇[i] += gk[ng + 1]
-			∇[i + 1] += gk[ng + 2]
-		end
-		lp, ∇
-	end
-end;
 
 # ╔═╡ c2d52b41-12cb-457d-b06f-917b6175c20d
 begin

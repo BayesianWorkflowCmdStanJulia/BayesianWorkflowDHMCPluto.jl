@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -18,6 +18,77 @@ begin
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
 	using BayesianWorkflowDHMCPlutoSupport
 end
+
+# ╔═╡ 53f9e28f-ee76-4674-af0b-6f57b0a95ec9
+begin
+	using Distributions: loggamma, besselix
+	# The data of the forward algorithm: the -100 codes of the Stan data become indicators
+	struct SharkData
+		first::Vector{Bool}      # first observation of a track: the forward algorithm restarts
+		last::Vector{Bool}       # last observation of a track (t ≥ 2, as in the Stan program)
+		pos::Vector{Bool}        # step length > 0
+		zero::Vector{Bool}       # step length == 0
+		ang::Vector{Bool}        # turning angle observed
+		y::Vector{Float64}       # step length (0 where not positive)
+		logy::Vector{Float64}
+		cosa::Vector{Float64}    # cos and sin of the turning angle (0 where missing)
+		sina::Vector{Float64}
+		track::Vector{Int}
+	end
+	function SharkData(d)
+		T, ti = d.Tlen, d.track_index
+		first = [t == 1 || ti[t] != ti[t - 1] for t in 1:T]
+		last = [t >= 2 && (t == T || ti[t + 1] != ti[t]) for t in 1:T]
+		pos, zero, ang = d.steplength .> 0, d.steplength .== 0, d.angle .> -π
+		y = ifelse.(pos, d.steplength, 1.0)
+		SharkData(first, last, pos, zero, ang, ifelse.(pos, y, 0.0), ifelse.(pos, log.(y), 0.0),
+			ifelse.(ang, cos.(d.angle), 0.0), ifelse.(ang, sin.(d.angle), 0.0), collect(ti))
+	end
+	# log(exp(a) + exp(b))
+	@inline lse(a, b) = a > b ? a + log1p(exp(b - a)) : b + log1p(exp(a - b))
+	# The terms of the state-dependent log densities that do not depend on t.
+	# gamma_lpdf(y | shape, rate) = shape log(rate) - loggamma(shape) + (shape - 1) log(y) - rate y and
+	# von_mises_lpdf(a | loc, kappa) = kappa cos(a - loc) - log(2π I₀(kappa)), with
+	# kappa cos(a - loc) = xangle cos(a) + yangle sin(a)
+	struct Emission{T}
+		A::T; shape_m1::T; rate::T; B::T; xangle::T; yangle::T; C::T
+	end
+	function Emission(mu, sigma, mixp, xangle, yangle)
+		shape, rate = mu^2 / sigma^2, mu / sigma^2
+		kappa = sqrt(xangle^2 + yangle^2)
+		Emission(log(mixp) + shape * log(rate) - loggamma(shape), shape - 1, rate, log1p(-mixp),
+			xangle, yangle, log(besselix(0, kappa)) + kappa + log(2π))
+	end
+	# log P(y_t | state), the `if`s of the Stan program
+	@inline function emission(d::SharkData, e::Emission, t)
+		r = zero(e.A)
+		d.pos[t] && (r += e.A + e.shape_m1 * d.logy[t] - e.rate * d.y[t])
+		d.zero[t] && (r += e.B)
+		d.ang[t] && (r += e.xangle * d.cosa[t] + e.yangle * d.sina[t] - e.C)
+		r
+	end
+	# The forward algorithm of the Stan program, over the observations `ts`; `logtpm(t)` returns
+	# the log transition probabilities (ω₁₁, ω₁₂, ω₂₁, ω₂₂) into time t
+	function hmm_loglik(d::SharkData, e1, e2, logδ1, logδ2, logtpm, ts = eachindex(d.first))
+		T = typeof(e1.A + logδ1)
+		ll, la1, la2 = zero(T), zero(T), zero(T)
+		for t in ts
+			f1, f2 = emission(d, e1, t), emission(d, e2, t)
+			if d.first[t]
+				la1, la2 = logδ1 + f1, logδ2 + f2
+			else
+				l11, l12, l21, l22 = logtpm(t)
+				la1, la2 = lse(l11 + la1, l21 + la2) + f1, lse(l12 + la1, l22 + la2) + f2
+			end
+			d.last[t] && (ll += lse(la1, la2))
+		end
+		ll
+	end
+	# the priors of sigma, mixp, xangle and yangle, the same in all shark models
+	hmm_prior(sigma, mixp, xangle, yangle) =
+		sum(x -> logpdf(TDist(3), x), sigma) + sum(x -> logpdf(Beta(10, 1), x), mixp) +
+		sum(x -> logpdf(Normal(0, 1), x), xangle) + sum(x -> logpdf(Normal(0, 0.5), x), yangle)
+end;
 
 # ╔═╡ e30e7f45-7947-4a35-ba41-bc4bfb9e7b8a
 md" ## Chapter 26.1-26.2 - Model building with latent variables: a hidden Markov model for white shark movements."
@@ -106,77 +177,6 @@ md" ### 26.2 Developing a hidden Markov model."
 md"
 The forward algorithm of the Stan programs, shared by all shark models of this chapter. The data are turned into indicators once (`SharkData`): the Stan program's `if(steplength[t] > 0)`, `if(steplength[t] == 0)` and `if(angle[t] > -pi())` depend on the data only. The state-dependent log densities are written out: the gamma log density with `loggamma`, and the von Mises log density as ``\kappa \cos(a - \tau) - \log(2\pi I_0(\kappa))`` with ``\kappa \cos(a - \tau) = x \cos a + y \sin a`` (`xangle`, `yangle`), so `atan2` is not needed in the model. ``\log I_0(\kappa)`` is `log(besselix(0, kappa)) + kappa`. The forward variables of the two states are scalars (no vectors are allocated), and the log-sum-exp of two terms is `lse`. The gradient is computed with ForwardDiff (13 parameters).
 "
-
-# ╔═╡ 53f9e28f-ee76-4674-af0b-6f57b0a95ec9
-begin
-	using Distributions: loggamma, besselix
-	# The data of the forward algorithm: the -100 codes of the Stan data become indicators
-	struct SharkData
-		first::Vector{Bool}      # first observation of a track: the forward algorithm restarts
-		last::Vector{Bool}       # last observation of a track (t ≥ 2, as in the Stan program)
-		pos::Vector{Bool}        # step length > 0
-		zero::Vector{Bool}       # step length == 0
-		ang::Vector{Bool}        # turning angle observed
-		y::Vector{Float64}       # step length (0 where not positive)
-		logy::Vector{Float64}
-		cosa::Vector{Float64}    # cos and sin of the turning angle (0 where missing)
-		sina::Vector{Float64}
-		track::Vector{Int}
-	end
-	function SharkData(d)
-		T, ti = d.Tlen, d.track_index
-		first = [t == 1 || ti[t] != ti[t - 1] for t in 1:T]
-		last = [t >= 2 && (t == T || ti[t + 1] != ti[t]) for t in 1:T]
-		pos, zero, ang = d.steplength .> 0, d.steplength .== 0, d.angle .> -π
-		y = ifelse.(pos, d.steplength, 1.0)
-		SharkData(first, last, pos, zero, ang, ifelse.(pos, y, 0.0), ifelse.(pos, log.(y), 0.0),
-			ifelse.(ang, cos.(d.angle), 0.0), ifelse.(ang, sin.(d.angle), 0.0), collect(ti))
-	end
-	# log(exp(a) + exp(b))
-	@inline lse(a, b) = a > b ? a + log1p(exp(b - a)) : b + log1p(exp(a - b))
-	# The terms of the state-dependent log densities that do not depend on t.
-	# gamma_lpdf(y | shape, rate) = shape log(rate) - loggamma(shape) + (shape - 1) log(y) - rate y and
-	# von_mises_lpdf(a | loc, kappa) = kappa cos(a - loc) - log(2π I₀(kappa)), with
-	# kappa cos(a - loc) = xangle cos(a) + yangle sin(a)
-	struct Emission{T}
-		A::T; shape_m1::T; rate::T; B::T; xangle::T; yangle::T; C::T
-	end
-	function Emission(mu, sigma, mixp, xangle, yangle)
-		shape, rate = mu^2 / sigma^2, mu / sigma^2
-		kappa = sqrt(xangle^2 + yangle^2)
-		Emission(log(mixp) + shape * log(rate) - loggamma(shape), shape - 1, rate, log1p(-mixp),
-			xangle, yangle, log(besselix(0, kappa)) + kappa + log(2π))
-	end
-	# log P(y_t | state), the `if`s of the Stan program
-	@inline function emission(d::SharkData, e::Emission, t)
-		r = zero(e.A)
-		d.pos[t] && (r += e.A + e.shape_m1 * d.logy[t] - e.rate * d.y[t])
-		d.zero[t] && (r += e.B)
-		d.ang[t] && (r += e.xangle * d.cosa[t] + e.yangle * d.sina[t] - e.C)
-		r
-	end
-	# The forward algorithm of the Stan program, over the observations `ts`; `logtpm(t)` returns
-	# the log transition probabilities (ω₁₁, ω₁₂, ω₂₁, ω₂₂) into time t
-	function hmm_loglik(d::SharkData, e1, e2, logδ1, logδ2, logtpm, ts = eachindex(d.first))
-		T = typeof(e1.A + logδ1)
-		ll, la1, la2 = zero(T), zero(T), zero(T)
-		for t in ts
-			f1, f2 = emission(d, e1, t), emission(d, e2, t)
-			if d.first[t]
-				la1, la2 = logδ1 + f1, logδ2 + f2
-			else
-				l11, l12, l21, l22 = logtpm(t)
-				la1, la2 = lse(l11 + la1, l21 + la2) + f1, lse(l12 + la1, l22 + la2) + f2
-			end
-			d.last[t] && (ll += lse(la1, la2))
-		end
-		ll
-	end
-	# the priors of sigma, mixp, xangle and yangle, the same in all shark models
-	hmm_prior(sigma, mixp, xangle, yangle) =
-		sum(x -> logpdf(TDist(3), x), sigma) + sum(x -> logpdf(Beta(10, 1), x), mixp) +
-		sum(x -> logpdf(Normal(0, 1), x), xangle) + sum(x -> logpdf(Normal(0, 0.5), x), yangle)
-end;
 
 # ╔═╡ 213e10da-7f74-4614-a18e-29f242075e39
 md"""

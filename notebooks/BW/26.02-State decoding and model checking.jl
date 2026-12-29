@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -18,66 +18,6 @@ begin
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
 	using BayesianWorkflowDHMCPlutoSupport
 end
-
-# ╔═╡ ae744fa5-1930-4c1d-a6ed-5760d2681345
-md" ## Chapter 26.3-26.4 - Model building with latent variables: state decoding and model checking."
-
-# ╔═╡ de44c696-afe5-4036-8f14-53184be4c77e
-md" ##### Set page layout for notebook."
-
-# ╔═╡ 6d9a818f-fe99-4b5f-a1a3-4eda34caf8a5
-notebook_layout()
-
-# ╔═╡ b92b9361-830d-4343-a18f-3ad4605436c4
-md"""
-The two-state HMM of notebook 26.01 is refitted and relabeled. The generated quantities give local state probabilities (forward-backward algorithm), state sequences (forward-filtering backward-sampling) and forecast pseudo-residuals. The extensions of Section 26.4 are in notebooks 26.03 and 26.04. The Stan program is translated to a DynamicHMC.jl model, and its generated quantities to Julia code run on the draws; the Stan program itself runs in the comparison section at the end.
-"""
-
-# ╔═╡ 2d1b4029-6aa3-4633-ae25-eb0c51fe3900
-begin
-	# positions every 5 minutes; tracks are split at gaps of more than 30 minutes
-	sharks = CSV.read(bw_datadir("sharks", "whiteshark_tracks.csv"), DataFrame;
-		stripwhitespace = false, types = Dict(:dateTime => String))
-	# great-circle distance (km) and initial bearing between two positions, as `moveHMM::prepData(type = "LL")`
-	function gcdist(lon1, lat1, lon2, lat2)
-		φ1, φ2, Δφ, Δλ = deg2rad(lat1), deg2rad(lat2), deg2rad(lat2 - lat1), deg2rad(lon2 - lon1)
-		2 * 6371.0 * asin(sqrt(sin(Δφ / 2)^2 + cos(φ1) * cos(φ2) * sin(Δλ / 2)^2))
-	end
-	function bearing(lon1, lat1, lon2, lat2)
-		φ1, φ2, Δλ = deg2rad(lat1), deg2rad(lat2), deg2rad(lon2 - lon1)
-		atan(sin(Δλ) * cos(φ2), cos(φ1) * sin(φ2) - sin(φ1) * cos(φ2) * cos(Δλ))
-	end
-	wrap_angle(a) = mod(a + π, 2π) - π
-	# step t goes from position t to t + 1, the turning angle at t uses positions t - 1, t and t + 1
-	let d = sharks, n = nrow(d)
-		same(t, u) = d.SharksexTrackNo[t] == d.SharksexTrackNo[u] && !ismissing(d.Lat[t]) && !ismissing(d.Lat[u])
-		d.step = Vector{Union{Missing, Float64}}(missing, n)
-		d.angle = Vector{Union{Missing, Float64}}(missing, n)
-		for t in 1:(n - 1)
-			same(t, t + 1) || continue
-			d.step[t] = gcdist(d.Long[t], d.Lat[t], d.Long[t + 1], d.Lat[t + 1])
-			if t > 1 && same(t - 1, t) && d.step[t] > 0 && gcdist(d.Long[t - 1], d.Lat[t - 1], d.Long[t], d.Lat[t]) > 0
-				d.angle[t] = wrap_angle(bearing(d.Long[t], d.Lat[t], d.Long[t + 1], d.Lat[t + 1]) -
-					bearing(d.Long[t - 1], d.Lat[t - 1], d.Long[t], d.Lat[t]))
-			end
-		end
-	end
-	# as in the book: drop two short tracks, code missing values and 4 steps over 1.5 km as -100
-	ws = filter(r -> !(r.SharksexTrackNo in ("WSF9 T4", "WSF9 T3 B ")), sharks)
-	steplength = [ismissing(x) || x > 1.5 ? -100.0 : x for x in ws.step]
-	turnangle = [ismissing(x) ? -100.0 : x for x in ws.angle]
-	track_names = sort(unique(ws.SharksexTrackNo))
-	track_index = [findfirst(==(s), track_names) for s in ws.SharksexTrackNo]
-	minute_of_day = [parse(Int, x[12:13]) * 60 + parse(Int, x[15:16]) for x in ws.dateTime]
-	hmm_data = (Nstates = 2, Tlen = nrow(ws), track_index, steplength, angle = turnangle, Ntracks = length(track_names))
-	(observations = nrow(ws), tracks = length(track_names), sharks = length(unique(ws.SharkName)),
-		steps = count(>=(0), steplength), zero_steps = count(==(0), steplength), angles = count(>(-π), turnangle))
-end
-
-# ╔═╡ cd65a7d8-c7e9-478a-950c-0f1f7cf7f174
-md"
-The forward algorithm and the state-dependent log densities, as in notebook 26.01 (see there for the details):
-"
 
 # ╔═╡ 7fb4dcdc-b6c7-4d6d-9fb8-a4ff632a0fb8
 begin
@@ -149,6 +89,66 @@ begin
 		sum(x -> logpdf(TDist(3), x), sigma) + sum(x -> logpdf(Beta(10, 1), x), mixp) +
 		sum(x -> logpdf(Normal(0, 1), x), xangle) + sum(x -> logpdf(Normal(0, 0.5), x), yangle)
 end;
+
+# ╔═╡ ae744fa5-1930-4c1d-a6ed-5760d2681345
+md" ## Chapter 26.3-26.4 - Model building with latent variables: state decoding and model checking."
+
+# ╔═╡ de44c696-afe5-4036-8f14-53184be4c77e
+md" ##### Set page layout for notebook."
+
+# ╔═╡ 6d9a818f-fe99-4b5f-a1a3-4eda34caf8a5
+notebook_layout()
+
+# ╔═╡ b92b9361-830d-4343-a18f-3ad4605436c4
+md"""
+The two-state HMM of notebook 26.01 is refitted and relabeled. The generated quantities give local state probabilities (forward-backward algorithm), state sequences (forward-filtering backward-sampling) and forecast pseudo-residuals. The extensions of Section 26.4 are in notebooks 26.03 and 26.04. The Stan program is translated to a DynamicHMC.jl model, and its generated quantities to Julia code run on the draws; the Stan program itself runs in the comparison section at the end.
+"""
+
+# ╔═╡ 2d1b4029-6aa3-4633-ae25-eb0c51fe3900
+begin
+	# positions every 5 minutes; tracks are split at gaps of more than 30 minutes
+	sharks = CSV.read(bw_datadir("sharks", "whiteshark_tracks.csv"), DataFrame;
+		stripwhitespace = false, types = Dict(:dateTime => String))
+	# great-circle distance (km) and initial bearing between two positions, as `moveHMM::prepData(type = "LL")`
+	function gcdist(lon1, lat1, lon2, lat2)
+		φ1, φ2, Δφ, Δλ = deg2rad(lat1), deg2rad(lat2), deg2rad(lat2 - lat1), deg2rad(lon2 - lon1)
+		2 * 6371.0 * asin(sqrt(sin(Δφ / 2)^2 + cos(φ1) * cos(φ2) * sin(Δλ / 2)^2))
+	end
+	function bearing(lon1, lat1, lon2, lat2)
+		φ1, φ2, Δλ = deg2rad(lat1), deg2rad(lat2), deg2rad(lon2 - lon1)
+		atan(sin(Δλ) * cos(φ2), cos(φ1) * sin(φ2) - sin(φ1) * cos(φ2) * cos(Δλ))
+	end
+	wrap_angle(a) = mod(a + π, 2π) - π
+	# step t goes from position t to t + 1, the turning angle at t uses positions t - 1, t and t + 1
+	let d = sharks, n = nrow(d)
+		same(t, u) = d.SharksexTrackNo[t] == d.SharksexTrackNo[u] && !ismissing(d.Lat[t]) && !ismissing(d.Lat[u])
+		d.step = Vector{Union{Missing, Float64}}(missing, n)
+		d.angle = Vector{Union{Missing, Float64}}(missing, n)
+		for t in 1:(n - 1)
+			same(t, t + 1) || continue
+			d.step[t] = gcdist(d.Long[t], d.Lat[t], d.Long[t + 1], d.Lat[t + 1])
+			if t > 1 && same(t - 1, t) && d.step[t] > 0 && gcdist(d.Long[t - 1], d.Lat[t - 1], d.Long[t], d.Lat[t]) > 0
+				d.angle[t] = wrap_angle(bearing(d.Long[t], d.Lat[t], d.Long[t + 1], d.Lat[t + 1]) -
+					bearing(d.Long[t - 1], d.Lat[t - 1], d.Long[t], d.Lat[t]))
+			end
+		end
+	end
+	# as in the book: drop two short tracks, code missing values and 4 steps over 1.5 km as -100
+	ws = filter(r -> !(r.SharksexTrackNo in ("WSF9 T4", "WSF9 T3 B ")), sharks)
+	steplength = [ismissing(x) || x > 1.5 ? -100.0 : x for x in ws.step]
+	turnangle = [ismissing(x) ? -100.0 : x for x in ws.angle]
+	track_names = sort(unique(ws.SharksexTrackNo))
+	track_index = [findfirst(==(s), track_names) for s in ws.SharksexTrackNo]
+	minute_of_day = [parse(Int, x[12:13]) * 60 + parse(Int, x[15:16]) for x in ws.dateTime]
+	hmm_data = (Nstates = 2, Tlen = nrow(ws), track_index, steplength, angle = turnangle, Ntracks = length(track_names))
+	(observations = nrow(ws), tracks = length(track_names), sharks = length(unique(ws.SharkName)),
+		steps = count(>=(0), steplength), zero_steps = count(==(0), steplength), angles = count(>(-π), turnangle))
+end
+
+# ╔═╡ cd65a7d8-c7e9-478a-950c-0f1f7cf7f174
+md"
+The forward algorithm and the state-dependent log densities, as in notebook 26.01 (see there for the details):
+"
 
 # ╔═╡ dcd31923-f5e1-467f-b8d5-1b73260c4413
 md"""

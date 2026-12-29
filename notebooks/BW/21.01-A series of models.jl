@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -118,48 +118,6 @@ begin
 			end
 		end
 		y
-	end
-	# Stan's generated quantities: each model has a method `dogs_p(m, θ)` (the J × T matrix of
-	# shock probabilities p) and `dogs_gq(m, θ)` (a NamedTuple of the other quantities);
-	# y_rep is drawn from p, or trial by trial by `dogs_yrep` for the logarithmic models.
-	dogs_yrep(m, θ, p, rng) = (y = Int.(rand(rng, size(p)...) .< p); y[:, 1] .= 1; y)
-	# the draws with the generated quantities as columns named as in the Stan fit:
-	# those of `dogs_gq` and, with `trials = true`, p.j.t, log_lik.j.(t - 1) and y_rep.j.t
-	function dogs_post(r, m; rng = Xoshiro(1), trials = true)
-		post = posterior_df(r)
-		θs = [TransformVariables.transform(r.transformation, q) for ch in r.chains for q in eachcol(ch.posterior_matrix)]
-		d = m.d
-		J, T = d.J, d.T
-		for (k, v) in pairs(dogs_gq(m, first(θs)))
-			vals = [dogs_gq(m, θ)[k] for θ in θs]
-			if v isa Real
-				post[!, string(k)] = vals
-			else
-				for j in eachindex(v)
-					post[!, "$k.$j"] = [x[j] for x in vals]
-				end
-			end
-		end
-		trials || return post
-		P = Array{Float64}(undef, length(θs), J, T)
-		LL = Array{Float64}(undef, length(θs), J, T - 1)
-		YR = Array{Float64}(undef, length(θs), J, T)
-		for (s, θ) in enumerate(θs)
-			p = dogs_p(m, θ)
-			P[s, :, :] = p
-			LL[s, :, :] = d.y[:, 2:T] .* log.(p[:, 2:T]) .+ (1 .- d.y[:, 2:T]) .* log1p.(.-p[:, 2:T])
-			YR[s, :, :] = dogs_yrep(m, θ, p, rng)
-		end
-		for t in 1:T, j in 1:J
-			post[!, "p.$j.$t"] = P[:, j, t]
-		end
-		for t in 1:(T - 1), j in 1:J
-			post[!, "log_lik.$j.$t"] = LL[:, j, t]
-		end
-		for t in 1:T, j in 1:J
-			post[!, "y_rep.$j.$t"] = YR[:, j, t]
-		end
-		post
 	end
 end;
 
@@ -631,6 +589,53 @@ begin
 		U = CorrCholeskyFactor(2), z = as(Array, J, 2)))
 end;
 
+# ╔═╡ 825219f5-0ce2-4c0c-825b-c3b31a2a8c7e
+# the draws with Stan's generated quantities (in its own cell: it calls the model cells, which use the cell above)
+begin
+	# Stan's generated quantities: each model has a method `dogs_p(m, θ)` (the J × T matrix of
+	# shock probabilities p) and `dogs_gq(m, θ)` (a NamedTuple of the other quantities);
+	# y_rep is drawn from p, or trial by trial by `dogs_yrep` for the logarithmic models.
+	dogs_yrep(m, θ, p, rng) = (y = Int.(rand(rng, size(p)...) .< p); y[:, 1] .= 1; y)
+	# the draws with the generated quantities as columns named as in the Stan fit:
+	# those of `dogs_gq` and, with `trials = true`, p.j.t, log_lik.j.(t - 1) and y_rep.j.t
+	function dogs_post(r, m; rng = Xoshiro(1), trials = true)
+		post = posterior_df(r)
+		θs = [TransformVariables.transform(r.transformation, q) for ch in r.chains for q in eachcol(ch.posterior_matrix)]
+		d = m.d
+		J, T = d.J, d.T
+		for (k, v) in pairs(dogs_gq(m, first(θs)))
+			vals = [dogs_gq(m, θ)[k] for θ in θs]
+			if v isa Real
+				post[!, string(k)] = vals
+			else
+				for j in eachindex(v)
+					post[!, "$k.$j"] = [x[j] for x in vals]
+				end
+			end
+		end
+		trials || return post
+		P = Array{Float64}(undef, length(θs), J, T)
+		LL = Array{Float64}(undef, length(θs), J, T - 1)
+		YR = Array{Float64}(undef, length(θs), J, T)
+		for (s, θ) in enumerate(θs)
+			p = dogs_p(m, θ)
+			P[s, :, :] = p
+			LL[s, :, :] = d.y[:, 2:T] .* log.(p[:, 2:T]) .+ (1 .- d.y[:, 2:T]) .* log1p.(.-p[:, 2:T])
+			YR[s, :, :] = dogs_yrep(m, θ, p, rng)
+		end
+		for t in 1:T, j in 1:J
+			post[!, "p.$j.$t"] = P[:, j, t]
+		end
+		for t in 1:(T - 1), j in 1:J
+			post[!, "log_lik.$j.$t"] = LL[:, j, t]
+		end
+		for t in 1:T, j in 1:J
+			post[!, "y_rep.$j.$t"] = YR[:, j, t]
+		end
+		post
+	end
+end;
+
 # ╔═╡ f1bd7e86-edb1-47b7-80c9-d4654d1227f0
 md" ###### Sampling: the small models with ForwardDiff, the hierarchical ones with ReverseDiff (Stan's `seed = 1234` becomes `Xoshiro(1234)`)."
 
@@ -1072,6 +1077,7 @@ end
 # ╠═52cc88df-6414-49f1-8bfb-36ca122cd952
 # ╟─9f681228-6a6d-4db6-9aae-4ba0fb8562ce
 # ╠═af783b7d-5084-44b0-9eef-802b16b13050
+# ╠═825219f5-0ce2-4c0c-825b-c3b31a2a8c7e
 # ╠═1eeacadd-245f-4a3b-a09a-3f936b67dac3
 # ╟─3bc65e7a-08d6-49aa-9dd6-f1e876242de9
 # ╠═38494094-1c14-4c39-95b6-f228d320064f

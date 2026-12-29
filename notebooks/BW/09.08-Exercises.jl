@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -105,42 +105,10 @@ md"
 Stan's `Sample(delta = 0.99, num_samples = 2000)` is `ndraws = 2000` and `DualAveraging(δ = 0.99)`.
 "
 
-# ╔═╡ 08ead35d-8111-453b-84ae-56c4f97aa40c
-begin
-	school_models = [("no predictors", zeros(8, 0), 0.0), ("flat prior on β", Xs, 0.0),
-		("normal(0, 10) on β", Xs, 10.0), ("normal(0, 1) on β", Xs, 1.0)]
-	ws_schools = default_warmup_stages(; stepsize_adaptation = DualAveraging(δ = 0.99))
-	school_fits = map(school_models) do (label, X, s)
-		m = SchoolsReg(X, schools.y, schools.sigma, s)
-		r = dhmc_sample(m, t_schools_reg(size(X, 2), 8); ndraws = 2000, rng = Xoshiro(1), warmup_stages = ws_schools)
-		post = posterior_df(r)
-		β = size(X, 2) == 0 ? zeros(nrow(post), 0) : Matrix(select(post, r"^beta\."))
-		th = post.mu .+ β * X' .+ post.tau .* Matrix(select(post, r"^eta\."))
-		for j in 1:8
-			post[!, "theta.$j"] = th[:, j]
-		end
-		_, loos, ks = psisloo(pointwise_loglik(θ -> loglik_terms(m, θ), r))
-		(label = label, post = post, loos = loos, ks = ks, divergent = divergences(r),
-			data = (J = 8, K = size(X, 2), X = X, y = schools.y, sigma = schools.sigma, beta_sd = s))
-	end
-	DataFrame([(model = f.label, beta_private = "beta.1" in names(f.post) ? mean(f.post[:, "beta.1"]) : missing,
-		sd_private = "beta.1" in names(f.post) ? std(f.post[:, "beta.1"]) : missing,
-		beta_class_size = "beta.2" in names(f.post) ? mean(f.post[:, "beta.2"]) : missing,
-		tau_median = median(f.post.tau), theta_A = median(f.post[:, "theta.1"]), theta_G = median(f.post[:, "theta.7"]),
-		divergent = f.divergent) for f in school_fits])
-end
-
 # ╔═╡ b79e1417-a2b3-4f8f-9726-3ce00705e8fb
 md"
 With only eight schools, the flat prior leaves the coefficients very uncertain (posterior sd about 15 for the private-school effect); normal(0, 10) still leaves them uncertain, and the strong prior pulls the coefficients to zero so that the model is nearly the original one. In all cases ``\tau`` is poorly determined. (c) The LOO comparison (with eight observations and high Pareto k values, only a rough guide):
 "
-
-# ╔═╡ 91ff1150-b38d-4949-b73b-51d84bddfe5a
-let
-	c = loo_compare([f.label => f.loos for f in school_fits]; reference = "no predictors")
-	c.max_pareto_k = [maximum(f.ks) for f in school_fits]
-	c
-end
 
 # ╔═╡ 9b1e56f1-bd91-4d45-9773-2e89c1b3c676
 md"
@@ -285,6 +253,38 @@ begin
 		as((CL = asℝ₊, V = asℝ₊, ka = asℝ₊, sigma = asℝ₊, Q = as(Vector, asℝ₊, 1), Vp = as(Vector, asℝ₊, 1))) :
 		as((CL = asℝ₊, V = asℝ₊, ka = asℝ₊, sigma = asℝ₊))
 end;
+
+# ╔═╡ 08ead35d-8111-453b-84ae-56c4f97aa40c
+begin
+	school_models = [("no predictors", zeros(8, 0), 0.0), ("flat prior on β", Xs, 0.0),
+		("normal(0, 10) on β", Xs, 10.0), ("normal(0, 1) on β", Xs, 1.0)]
+	ws_schools = default_warmup_stages(; stepsize_adaptation = DualAveraging(δ = 0.99))
+	school_fits = map(school_models) do (label, X, s)
+		m = SchoolsReg(X, schools.y, schools.sigma, s)
+		r = dhmc_sample(m, t_schools_reg(size(X, 2), 8); ndraws = 2000, rng = Xoshiro(1), warmup_stages = ws_schools)
+		post = posterior_df(r)
+		β = size(X, 2) == 0 ? zeros(nrow(post), 0) : Matrix(select(post, r"^beta\."))
+		th = post.mu .+ β * X' .+ post.tau .* Matrix(select(post, r"^eta\."))
+		for j in 1:8
+			post[!, "theta.$j"] = th[:, j]
+		end
+		_, loos, ks = psisloo(pointwise_loglik(θ -> loglik_terms(m, θ), r))
+		(label = label, post = post, loos = loos, ks = ks, divergent = divergences(r),
+			data = (J = 8, K = size(X, 2), X = X, y = schools.y, sigma = schools.sigma, beta_sd = s))
+	end
+	DataFrame([(model = f.label, beta_private = "beta.1" in names(f.post) ? mean(f.post[:, "beta.1"]) : missing,
+		sd_private = "beta.1" in names(f.post) ? std(f.post[:, "beta.1"]) : missing,
+		beta_class_size = "beta.2" in names(f.post) ? mean(f.post[:, "beta.2"]) : missing,
+		tau_median = median(f.post.tau), theta_A = median(f.post[:, "theta.1"]), theta_G = median(f.post[:, "theta.7"]),
+		divergent = f.divergent) for f in school_fits])
+end
+
+# ╔═╡ 91ff1150-b38d-4949-b73b-51d84bddfe5a
+let
+	c = loo_compare([f.label => f.loos for f in school_fits]; reference = "no predictors")
+	c.max_pareto_k = [maximum(f.ks) for f in school_fits]
+	c
+end
 
 # ╔═╡ 49f8db05-2387-4a65-b7f5-86887181fa62
 md"

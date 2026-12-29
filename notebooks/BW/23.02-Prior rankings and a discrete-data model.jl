@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -276,18 +276,6 @@ Roughly similar, but much noisier. The prior rankings help, and the coefficient 
 The LOO comparison: `worldcup_fixed.stan` declares `log_lik` but does not compute it, so, as in the CmdStan notebook, the pointwise ``t_7`` log densities of the signed square roots are computed from the draws (`loglik_t`); for the model without the prior rankings they are its `log_lik` (`loglik_terms`, evaluated by `pointwise_loglik`).
 "
 
-# ╔═╡ 9b1f8278-63f2-4503-bf77-3b766d24378a
-begin
-	function loglik_t(post)
-		A = draws(post, "a", 32)
-		[logpdf(TDist(7), (sqrt_dif[i] - (A[s, team_1[i]] - A[s, team_2[i]])) / post.sigma_y[s]) - log(post.sigma_y[s])
-			for s in 1:nrow(post), i in 1:64]
-	end
-	ll_no_prior = pointwise_loglik(θ -> loglik_terms(m_no_prior, θ), r_3_no_prior)
-	(max_abs_diff_loglik_t = maximum(abs.(loglik_t(post_3_no_prior) .- ll_no_prior)),
-	 comparison = loo_compare(["with prior rankings" => psisloo(loglik_t(post_3))[2], "without prior rankings" => psisloo(ll_no_prior)[2]]))
-end
-
 # ╔═╡ ed9b6cd6-5c9c-4c4f-8f24-fa46653b49ea
 md"""
 The model including the prior rankings predicts better, as the book says (it gives no numbers).
@@ -447,6 +435,18 @@ begin
 	t_discrete = as((alpha = as(Vector, length(prior_score)), b = asℝ, sigma_a = asℝ₊, sigma_z = asℝ₊))
 	m_discrete = WorldCupDiscrete(prior_score, team_1, team_2, Float64.(dif))
 end;
+
+# ╔═╡ 9b1f8278-63f2-4503-bf77-3b766d24378a
+begin
+	function loglik_t(post)
+		A = draws(post, "a", 32)
+		[logpdf(TDist(7), (sqrt_dif[i] - (A[s, team_1[i]] - A[s, team_2[i]])) / post.sigma_y[s]) - log(post.sigma_y[s])
+			for s in 1:nrow(post), i in 1:64]
+	end
+	ll_no_prior = pointwise_loglik(θ -> loglik_terms(m_no_prior, θ), r_3_no_prior)
+	(max_abs_diff_loglik_t = maximum(abs.(loglik_t(post_3_no_prior) .- ll_no_prior)),
+	 comparison = loo_compare(["with prior rankings" => psisloo(loglik_t(post_3))[2], "without prior rankings" => psisloo(ll_no_prior)[2]]))
+end
 
 # ╔═╡ 5ddee943-0a96-4dd1-b117-d9b10345813f
 md"""

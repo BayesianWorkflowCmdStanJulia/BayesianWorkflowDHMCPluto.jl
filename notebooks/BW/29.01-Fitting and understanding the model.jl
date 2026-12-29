@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -17,6 +17,9 @@ begin
 	using BayesianWorkflowDHMCPlutoSupport
 end
 
+# ╔═╡ a03fb2e5-facc-4642-9f28-68daa855381e
+using MixedModels
+
 # ╔═╡ ffb30851-95c8-445e-b3d8-40ef08f5c970
 md" ## Chapter 29.1-29.3 - Sampling problems with latent variables, no vehicles in the park: fitting and understanding the model."
 
@@ -32,9 +35,6 @@ md"""
 
 This section of the book has no Stan models (the Bayesian fits follow in 29.02 and 29.03), so this notebook is the same as the CmdStan notebook, apart from the project and the support package.
 """
-
-# ╔═╡ a03fb2e5-facc-4642-9f28-68daa855381e
-using MixedModels
 
 # ╔═╡ 633f10e5-c530-4be6-ac76-a2d77118b7b2
 begin

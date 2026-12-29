@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -16,6 +16,65 @@ begin
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
 	using BayesianWorkflowDHMCPlutoSupport
 end
+
+# ╔═╡ 00f899ba-5398-40b3-9cf9-ae8ada6263b8
+begin
+	using Distributions: loggamma
+	# Stan's beta_binomial_lpmf(k | n, a, b) without
+	# the binomial coefficient log(n choose k), which does not depend on the parameters
+	beta_binomial_kernel(k, n, a, b) =
+		loggamma(k + a) + loggamma(n - k + b) - loggamma(n + a + b) - loggamma(a) - loggamma(b) + loggamma(a + b)
+
+	struct CannabisUse{D <: NamedTuple}
+		d::D                          # the data of the Stan program (see cu_data below)
+		Xc::Matrix{Float64}           # transformed data: the centered predictors
+		means_X::Vector{Float64}
+		id::Vector{Int}
+		lchoose::Vector{Float64}      # log(trials choose y)
+	end
+	function CannabisUse(d::NamedTuple)
+		means_X = vec(mean(d.X; dims = 1))
+		lchoose = [loggamma(n + 1) - loggamma(k + 1) - loggamma(n - k + 1) for (k, n) in zip(d.y, d.trials)]
+		CannabisUse(d, d.X .- means_X', means_X, Int.(d.id), lchoose)
+	end
+	# parameters: Stan's arrays of length 0 or 1 become vectors of length 0 or 1
+	t_cu(m::CannabisUse) = as((Intercept = asℝ, b = as(Vector, m.d.P),
+		sigma = as(Vector, asℝ₊, m.d.family == 1 ? 1 : 0), phi = as(Vector, asℝ₊, m.d.family == 3 ? 1 : 0),
+		sd_id = as(Vector, asℝ₊, m.d.varying), z = as(Vector, m.d.varying * m.d.J)))
+	# transformed parameters: eta and lprior
+	function eta_cu(m::CannabisUse, θ)
+		eta = θ.Intercept .+ m.Xc * θ.b
+		m.d.varying == 1 ? eta .+ θ.sd_id[1] .* θ.z[m.id] : eta
+	end
+	function lprior_cu(m::CannabisUse, θ)
+		d = m.d
+		lp = logpdf(Normal(d.prior_int_mean, d.prior_int_sd), θ.Intercept) + sum(logpdf.(Normal(0, d.prior_b_sd), θ.b))
+		if d.varying == 1
+			s = θ.sd_id[1]
+			lp += d.prior_sd_family == 1 ? logpdf(Cauchy(d.prior_sd_loc, d.prior_sd_scale), s) :
+				d.prior_sd_family == 2 ? logpdf(Normal(0, d.prior_sd_scale), s) :
+				logpdf(LocationScale(0.0, d.prior_sd_scale, TDist(3)), s)
+		end
+		d.family == 1 && (lp += logpdf(LocationScale(0.0, d.prior_sigma_scale, TDist(3)), θ.sigma[1]))
+		d.family == 3 && (lp += logpdf(Gamma(0.01, 100), θ.phi[1]))     # Stan's gamma(0.01, 0.01): rate 0.01
+		lp
+	end
+	# the pointwise log likelihood (Stan's log_lik)
+	function loglik_terms(m::CannabisUse, θ)
+		d = m.d
+		eta = eta_cu(m, θ)
+		if d.family == 1
+			logpdf.(Normal.(eta, θ.sigma[1]), d.y_real)
+		elseif d.family == 2
+			d.y .* eta .- d.trials .* log1pexp.(eta) .+ m.lchoose      # binomial_logit_lpmf
+		else
+			phi = θ.phi[1]
+			m.lchoose .+ beta_binomial_kernel.(d.y, d.trials, logistic.(eta) .* phi, logistic.(.-eta) .* phi)
+		end
+	end
+	# the model block: z ~ std_normal() drops the constant, as Stan's ~ does
+	(m::CannabisUse)(θ) = lprior_cu(m, θ) - sum(abs2, θ.z) / 2 + dot(m.d.w, loglik_terms(m, θ))
+end;
 
 # ╔═╡ fdab3b1b-7c82-4390-b246-cf3e82699ca8
 md" ## Chapter 18.4 - Predictive model checking and comparison, a clinical trial: sensitivity to the data model and comparing predictive performance."
@@ -128,65 +187,6 @@ generated quantities {
 }
 ```
 """
-
-# ╔═╡ 00f899ba-5398-40b3-9cf9-ae8ada6263b8
-begin
-	using Distributions: loggamma
-	# Stan's beta_binomial_lpmf(k | n, a, b) without
-	# the binomial coefficient log(n choose k), which does not depend on the parameters
-	beta_binomial_kernel(k, n, a, b) =
-		loggamma(k + a) + loggamma(n - k + b) - loggamma(n + a + b) - loggamma(a) - loggamma(b) + loggamma(a + b)
-
-	struct CannabisUse{D <: NamedTuple}
-		d::D                          # the data of the Stan program (see cu_data below)
-		Xc::Matrix{Float64}           # transformed data: the centered predictors
-		means_X::Vector{Float64}
-		id::Vector{Int}
-		lchoose::Vector{Float64}      # log(trials choose y)
-	end
-	function CannabisUse(d::NamedTuple)
-		means_X = vec(mean(d.X; dims = 1))
-		lchoose = [loggamma(n + 1) - loggamma(k + 1) - loggamma(n - k + 1) for (k, n) in zip(d.y, d.trials)]
-		CannabisUse(d, d.X .- means_X', means_X, Int.(d.id), lchoose)
-	end
-	# parameters: Stan's arrays of length 0 or 1 become vectors of length 0 or 1
-	t_cu(m::CannabisUse) = as((Intercept = asℝ, b = as(Vector, m.d.P),
-		sigma = as(Vector, asℝ₊, m.d.family == 1 ? 1 : 0), phi = as(Vector, asℝ₊, m.d.family == 3 ? 1 : 0),
-		sd_id = as(Vector, asℝ₊, m.d.varying), z = as(Vector, m.d.varying * m.d.J)))
-	# transformed parameters: eta and lprior
-	function eta_cu(m::CannabisUse, θ)
-		eta = θ.Intercept .+ m.Xc * θ.b
-		m.d.varying == 1 ? eta .+ θ.sd_id[1] .* θ.z[m.id] : eta
-	end
-	function lprior_cu(m::CannabisUse, θ)
-		d = m.d
-		lp = logpdf(Normal(d.prior_int_mean, d.prior_int_sd), θ.Intercept) + sum(logpdf.(Normal(0, d.prior_b_sd), θ.b))
-		if d.varying == 1
-			s = θ.sd_id[1]
-			lp += d.prior_sd_family == 1 ? logpdf(Cauchy(d.prior_sd_loc, d.prior_sd_scale), s) :
-				d.prior_sd_family == 2 ? logpdf(Normal(0, d.prior_sd_scale), s) :
-				logpdf(LocationScale(0.0, d.prior_sd_scale, TDist(3)), s)
-		end
-		d.family == 1 && (lp += logpdf(LocationScale(0.0, d.prior_sigma_scale, TDist(3)), θ.sigma[1]))
-		d.family == 3 && (lp += logpdf(Gamma(0.01, 100), θ.phi[1]))     # Stan's gamma(0.01, 0.01): rate 0.01
-		lp
-	end
-	# the pointwise log likelihood (Stan's log_lik)
-	function loglik_terms(m::CannabisUse, θ)
-		d = m.d
-		eta = eta_cu(m, θ)
-		if d.family == 1
-			logpdf.(Normal.(eta, θ.sigma[1]), d.y_real)
-		elseif d.family == 2
-			d.y .* eta .- d.trials .* log1pexp.(eta) .+ m.lchoose      # binomial_logit_lpmf
-		else
-			phi = θ.phi[1]
-			m.lchoose .+ beta_binomial_kernel.(d.y, d.trials, logistic.(eta) .* phi, logistic.(.-eta) .* phi)
-		end
-	end
-	# the model block: z ~ std_normal() drops the constant, as Stan's ~ does
-	(m::CannabisUse)(θ) = lprior_cu(m, θ) - sum(abs2, θ.z) / 2 + dot(m.d.w, loglik_terms(m, θ))
-end;
 
 # ╔═╡ 55da99c2-0397-456c-bc8e-21ce834f98a9
 begin
