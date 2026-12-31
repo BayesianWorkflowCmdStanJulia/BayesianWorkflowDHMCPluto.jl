@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ 01072a26-945f-44d3-aa89-931f24f0b0ac
@@ -32,7 +32,7 @@ notebook_layout()
 md"""
 Chapter 15 of the book has no code. This notebook works through the two examples of Section 15.3: a standardization function, where the choice of ``n`` or ``n - 1`` in the sd matters and a vector of length 1 needs a decision, and a higher-level function (an Euler solver for a differential equation) tested against an exact solution. The tests are \"controlled experiments run on the implementation code\".
 
-The notebook has no Stan models; it is the CmdStan notebook run with the DynamicHMC support package.
+The notebook has no Stan models; it is the CmdStan notebook run with DynamicHMC.jl.
 """
 
 # ╔═╡ ded605bf-0dd9-4366-83d8-c556924a2889

@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ d27332ca-fefb-46aa-8268-0736599421ec

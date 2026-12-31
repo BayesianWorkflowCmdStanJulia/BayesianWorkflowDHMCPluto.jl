@@ -23,7 +23,7 @@ programs themselves are run at the end of the notebook with
 `compare_with_stan`, to compare the posteriors. These cells only run when
 `compare_stan` is `true` (the environment variable `BWP_STAN=true`, or set it
 in its cell); only then is CmdStan.jl loaded (`using CmdStan`, which also
-loads the CmdStan extension of the support package). CmdStan.jl is not a
+loads BayesianWorkflow.jl's CmdStan extension). CmdStan.jl is not a
 dependency of this project: add it to your default environment to run them.
 The notebook ends with
 `stan_timing`, the elapsed times of both runs:
@@ -50,7 +50,7 @@ The notebook ends with
 | `y ~ categorical_logit(s);` | `sum(k -> categorical_logit_lpmf(k, s), y)` |
 
 `binomial_logit_lpmf`, `poisson_log_lpmf` and `categorical_logit_lpmf` come with
-BayesianWorkflowDHMCPlutoSupport. They work on the scale of the linear predictor, as Stan's functions do. Do not
+BayesianWorkflow.jl. They work on the scale of the linear predictor, as Stan's functions do. Do not
 use `logpdf(Binomial(n, logistic(eta)), k)` instead: during warmup `logistic(eta)` can
 round to exactly 1 and `Binomial` then throws an error.
 
@@ -108,7 +108,7 @@ notebook.
 ## Families of models
 
 When several Stan models of a notebook differ only in their predictors, one
-struct can serve them all; see `Regression` in the support package, used from
+struct can serve them all; see `Regression` in BayesianWorkflow.jl, used from
 the 05.1 notebook on. Its predictors are a NamedTuple keyed by the name of
 their slope, and `transformation(m)` builds the matching transformation:
 
@@ -165,7 +165,7 @@ The convergence diagnostics of the book (`rhat`, `ess_bulk`, `ess_tail`,
 CmdStan.jl fit. `tree_summary(r)` replaces CmdStan's divergence and tree depth
 diagnostics.
 
-`sbc_run` of BayesianWorkflowCmdStanPlutoSupport runs CmdStan; it is not in the
-DynamicHMC support package. An SBC loop there draws `(truth, data)`, fits with
-`dhmc_sample`, thins the draws and computes `sbc_rank(truth, draws)` per parameter;
+`sbc_run` runs CmdStan. `dhmc_sbc_run(model, t, generate, S; vars, M)` does the same with
+DynamicHMC.jl: it draws `(truth, data)`, fits with `dhmc_sample`, thins the draws and
+computes `sbc_rank(truth, draws)` per parameter;
 `sbc_gamma`, `sbc_ecdf_band` and `sbc_plot` work on the resulting ranks unchanged.

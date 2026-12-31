@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ 3062f5ba-1b8f-4a09-b017-00941b21cfa9
@@ -176,7 +176,7 @@ end)
 md"
 The self-contained script gives the same output in every clean session; the other one fails as soon as it is run outside the session it was written in, which is the best outcome: it would be worse if it silently picked up some other value of `threshold`.
 
-Pluto notebooks get much of this for free. A cell can only use variables defined in the notebook, deleting a cell removes its variables, and the notebook is rerun top to bottom when it is opened, so there is no hidden state between sessions. Pluto also reruns only the cells that depend on a change, a small-scale version of what targets and Snakemake do for a whole pipeline. The first cells of each notebook activate the project environment explicitly. In line with the book's preference for a series of scripts over one long document, each section of the book gets its own notebook here, and shared code is in the support package (the book's own R scripts are in its repository, `avehtari/Bayesian-Workflow`).
+Pluto notebooks get much of this for free. A cell can only use variables defined in the notebook, deleting a cell removes its variables, and the notebook is rerun top to bottom when it is opened, so there is no hidden state between sessions. Pluto also reruns only the cells that depend on a change, a small-scale version of what targets and Snakemake do for a whole pipeline. The first cells of each notebook activate the project environment explicitly. In line with the book's preference for a series of scripts over one long document, each section of the book gets its own notebook here, and shared code is in BayesianWorkflow.jl (the book's own R scripts are in its repository, `avehtari/Bayesian-Workflow`).
 "
 
 # ╔═╡ acf18af7-7329-4ec7-b146-193d78c8f4d2
@@ -203,12 +203,12 @@ sort(DataFrame([(package = p.name, version = isnothing(p.version) ? "stdlib" : s
 
 # ╔═╡ 560370fe-f62d-4952-9fe4-f2f6fcd9141c
 md"
-The sampler itself comes in through the support package, so its version is not in the list above. The packages that define a DynamicHMC fit (the sampler, the transformations, the log density interface and the automatic differentiation), with their versions from the manifest:
+Not every package behind a fit is a direct dependency, so some are not in the list above. The packages that define a DynamicHMC fit (the sampler, the transformations, the log density interface and the automatic differentiation), with their versions from the manifest:
 "
 
 # ╔═╡ 30fe4dcc-1424-4294-9818-a92955a7a5f1
 sampler_packages = let deps = Dict(p.name => p for p in values(Pkg.dependencies()))
-	DataFrame(map(["BayesianWorkflowDHMCPlutoSupport", "DynamicHMC", "TransformVariables",
+	DataFrame(map(["BayesianWorkflow", "DynamicHMC", "TransformVariables",
 			"TransformedLogDensities", "LogDensityProblems", "LogDensityProblemsAD", "ForwardDiff"]) do name
 		p = get(deps, name, nothing)
 		(package = name, version = isnothing(p) || isnothing(p.version) ? missing : string(p.version))

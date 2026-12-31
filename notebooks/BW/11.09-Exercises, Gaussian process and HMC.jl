@@ -16,7 +16,8 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
+	using LogDensityProblems, LogDensityProblemsAD, TransformedLogDensities
 end
 
 # ╔═╡ ac46ac9d-a873-416b-b39d-4ad0901af1a7
@@ -227,7 +228,7 @@ begin
 		end
 		lp, grad
 	end
-	BayesianWorkflowDHMCPlutoSupport.ADgradient(::Val{:manual}, ℓ::TransformedLogDensity{<:Any, NaesGP}) =
+	LogDensityProblemsAD.ADgradient(::Val{:manual}, ℓ::TransformedLogDensity{<:Any, NaesGP}) =
 		GPGradient(ℓ)
 	# for these small matrices one BLAS thread is fastest (several threads can be
 	# many times slower, in particular on a busy machine)
@@ -319,8 +320,8 @@ begin
 	m_gp1, t_gp1 = gp_model(agg1), gp_transformation(length(agg1.ages))
 	let
 		ℓ = TransformedLogDensity(t_gp1, m_gp1)
-		g_manual = BayesianWorkflowDHMCPlutoSupport.ADgradient(:manual, ℓ)
-		g_fd = BayesianWorkflowDHMCPlutoSupport.ADgradient(:ForwardDiff, ℓ)
+		g_manual = LogDensityProblemsAD.ADgradient(:manual, ℓ)
+		g_fd = LogDensityProblemsAD.ADgradient(:ForwardDiff, ℓ)
 		q = 0.3 .* randn(Xoshiro(1), LogDensityProblems.dimension(ℓ))
 		lp1, g1 = LogDensityProblems.logdensity_and_gradient(g_manual, q)
 		lp2, g2 = LogDensityProblems.logdensity_and_gradient(g_fd, q)

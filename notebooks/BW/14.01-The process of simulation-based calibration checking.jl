@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ e6cd7495-7d6e-581b-80e8-3071abccad66
@@ -30,9 +30,9 @@ notebook_layout()
 
 # ╔═╡ fab0179e-b2c7-54cd-96aa-1cb7cb63a207
 md"""
-Figure 14.1 of the book (`misc/chapter_14/section_14_01/sbc_workflow.R`), and the SBC procedure of Section 14.1 for a simple normal model: draw parameters from the prior, simulate data, fit, and rank each true value among the posterior draws. `sbc_rank`, `sbc_gamma`, `sbc_gamma_threshold` and `sbc_plot` are in the support package.
+Figure 14.1 of the book (`misc/chapter_14/section_14_01/sbc_workflow.R`), and the SBC procedure of Section 14.1 for a simple normal model: draw parameters from the prior, simulate data, fit, and rank each true value among the posterior draws. `sbc_rank`, `sbc_gamma`, `sbc_gamma_threshold` and `sbc_plot` are in BayesianWorkflow.jl.
 
-The CmdStan notebook fits each simulated dataset with CmdStan through `sbc_run` of BayesianWorkflowCmdStanPlutoSupport. Here `dhmc_sbc_run` of the support package does the same with DynamicHMC.jl: it takes the same arguments as `sbc_run`, except that the `StanModel` is replaced by a function that builds the DynamicHMC model for a dataset and its transformation, and it returns the same table. The simulated datasets are the same as in the CmdStan notebook (same generator, same seeds). The Stan program is run once, for one of the simulated datasets, in the comparison section at the end of the notebook (set `BWP_STAN=true`).
+The CmdStan notebook fits each simulated dataset with CmdStan through `sbc_run`. Here `dhmc_sbc_run` of BayesianWorkflow.jl does the same with DynamicHMC.jl: it takes the same arguments as `sbc_run`, except that the `StanModel` is replaced by a function that builds the DynamicHMC model for a dataset and its transformation, and it returns the same table. The simulated datasets are the same as in the CmdStan notebook (same generator, same seeds). The Stan program is run once, for one of the simulated datasets, in the comparison section at the end of the notebook (set `BWP_STAN=true`).
 """
 
 # ╔═╡ 2b64deed-b07e-57cb-9261-daad78adbcb9

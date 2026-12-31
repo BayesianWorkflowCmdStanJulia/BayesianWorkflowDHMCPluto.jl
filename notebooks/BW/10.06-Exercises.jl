@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ a9dfee6c-4163-46da-ba93-22d2cdaab389
@@ -32,7 +32,7 @@ notebook_layout()
 md"""
 Worked versions of exercises 10.1 (posterior for the signal-to-noise ratio with the prior from the Open Science Collaboration corpus), 10.2 (the statistical significance filter run to steady state) and 10.3 (the hot hand simulation for different numbers of shots). These are not in the book's code.
 
-The notebook has no Stan models; it is the CmdStan notebook run with the DynamicHMC support package.
+The notebook has no Stan models; it is the CmdStan notebook run with DynamicHMC.jl.
 """
 
 # ╔═╡ fbef5a99-aca3-4407-ad82-a2c218bde2a9

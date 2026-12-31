@@ -16,7 +16,9 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
+	using LogDensityProblems, LogDensityProblemsAD, TransformedLogDensities
+	using ForwardDiff: ForwardDiff
 end
 
 # ╔═╡ 6409e280-099a-567e-9921-d4beb60619cd
@@ -91,7 +93,7 @@ All Stan programs of this chapter (`gpbf1.stan` to `gpbf8rhs.stan`) share one st
 # The functions of gpbasisfun_functions.stan
 begin
 	const SF = Distributions.SpecialFunctions
-	const FD = BayesianWorkflowDHMCPlutoSupport.ForwardDiff
+	const FD = ForwardDiff
 	# log(besselix(j, a)) = log(I_j(a)) - a and its derivative with respect to a. For large a
 	# besselix fails (AMOS error), and the asymptotic expansion of I_j is used.
 	function log_besselix_d(j, a::Float64)
@@ -301,7 +303,7 @@ md"""
 """
 
 # ╔═╡ d4ac833a-6c2f-5b21-b12c-e666c79c18d2
-# the hand-written gradient for `ad = :manual` (`ManualGradient` of the support package)
+# the hand-written gradient for `ad = :manual` (`ManualGradient` of BayesianWorkflow.jl)
 begin
 	const LDP = LogDensityProblems
 end;
@@ -456,7 +458,7 @@ begin
 		end
 		lp, g
 	end
-	BayesianWorkflowDHMCPlutoSupport.ADgradient(::Val{:manual}, ℓ::TransformedLogDensity{<:Any, GPBirths}) =
+	LogDensityProblemsAD.ADgradient(::Val{:manual}, ℓ::TransformedLogDensity{<:Any, GPBirths}) =
 		ManualGradient(ℓ, θ -> gp_logpost_grad(ℓ.log_density_function, θ))
 	# one BLAS thread: the products are small, and the machine may be busy
 	BLAS.set_num_threads(1)
@@ -477,7 +479,7 @@ md"""
 begin
 	import Optim
 	function gp_mode(m, t; iterations = 1000, rng = Xoshiro(1))
-		∇ℓ = BayesianWorkflowDHMCPlutoSupport.ADgradient(:manual, TransformedLogDensity(t, m))
+		∇ℓ = LogDensityProblemsAD.ADgradient(:manual, TransformedLogDensity(t, m))
 		f(x) = -LDP.logdensity_and_gradient(∇ℓ, x)[1]
 		g!(G, x) = (G .= .-LDP.logdensity_and_gradient(∇ℓ, x)[2])
 		x0 = 0.2 .* rand(rng, LDP.dimension(∇ℓ)) .- 0.1
@@ -496,8 +498,8 @@ begin
 		X = rand(rng, q, ndraws)
 		lp = [LDP.logdensity(∇ℓ, z) for z in eachcol(X)]
 		θs = [TransformVariables.transform(t, z) for z in eachcol(X)]
-		post = DataFrame(permutedims(reduce(hcat, BayesianWorkflowDHMCPlutoSupport.flat_values.(θs))),
-			BayesianWorkflowDHMCPlutoSupport.flat_names(θ))
+		post = DataFrame(permutedims(reduce(hcat, BayesianWorkflow.flat_values.(θs))),
+			BayesianWorkflow.flat_names(θ))
 		(; mode = θ, converged, posdef = true, post, draws = θs, pareto_k = importance_weights(lp .- logpdf(q, X))[2])
 	end
 	# starting points for 4 chains: draws of the Laplace approximation, or the mode
@@ -632,8 +634,8 @@ md" ###### The hand-written gradient against ForwardDiff of the plain log densit
 function gradient_check(m; rng = Xoshiro(1))
 	ℓ = TransformedLogDensity(transformation(m), m)
 	x = 0.3 .* randn(rng, LDP.dimension(ℓ))
-	lp, G = LDP.logdensity_and_gradient(BayesianWorkflowDHMCPlutoSupport.ADgradient(:manual, ℓ), x)
-	lp_fd, G_fd = LDP.logdensity_and_gradient(BayesianWorkflowDHMCPlutoSupport.ADgradient(:ForwardDiff, ℓ), x)
+	lp, G = LDP.logdensity_and_gradient(LogDensityProblemsAD.ADgradient(:manual, ℓ), x)
+	lp_fd, G_fd = LDP.logdensity_and_gradient(LogDensityProblemsAD.ADgradient(:ForwardDiff, ℓ), x)
 	(parameters = length(x), diff_logdensity = abs(lp - lp_fd), max_rel_diff_gradient = maximum(abs, G .- G_fd) / maximum(abs, G_fd))
 end
 

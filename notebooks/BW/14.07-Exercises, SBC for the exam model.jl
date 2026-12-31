@@ -16,7 +16,8 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
+	using LogDensityProblems, LogDensityProblemsAD, TransformedLogDensities
 end
 
 # ╔═╡ 6b5c9c63-abcf-5580-b955-7a96bf800f88
@@ -32,7 +33,7 @@ notebook_layout()
 md"""
 Exercise 14.5: SBC for the item-response model with guessing and discrimination parameters of Sections 4.3 and 4.4 (``J = 32`` students, ``K = 24`` items), with the Stan program of the chapter 4 notebook and its DynamicHMC translation.
 
-The CmdStan notebook fits each simulated dataset with CmdStan through `sbc_run` of BayesianWorkflowCmdStanPlutoSupport. Here `dhmc_sbc_run` of the support package does the same with DynamicHMC.jl: it takes the same arguments as `sbc_run`, except that the `StanModel` is replaced by a function that builds the DynamicHMC model for a dataset and its transformation, and it returns the same table. The simulated exams are the same as in the CmdStan notebook (same generator, same seeds). The fits run one after another (the CmdStan notebook runs 5 at a time); to keep the notebook within about ten minutes, each fit uses 2 chains of 500 draws (the same 1000 draws, thinned to 99, as Stan's 4 chains of 250) after a warmup of 500 iterations (DynamicHMC's default warmup with 4 instead of 5 doubling stages, against Stan's 1000), and the gradient of the log density is written out by hand (see below). The Stan program is run once, for one representative simulated exam, in the comparison section at the end of the notebook (set `BWP_STAN=true`).
+The CmdStan notebook fits each simulated dataset with CmdStan through `sbc_run`. Here `dhmc_sbc_run` of BayesianWorkflow.jl does the same with DynamicHMC.jl: it takes the same arguments as `sbc_run`, except that the `StanModel` is replaced by a function that builds the DynamicHMC model for a dataset and its transformation, and it returns the same table. The simulated exams are the same as in the CmdStan notebook (same generator, same seeds). The fits run one after another (the CmdStan notebook runs 5 at a time); to keep the notebook within about ten minutes, each fit uses 2 chains of 500 draws (the same 1000 draws, thinned to 99, as Stan's 4 chains of 250) after a warmup of 500 iterations (DynamicHMC's default warmup with 4 instead of 5 doubling stages, against Stan's 1000), and the gradient of the log density is written out by hand (see below). The Stan program is run once, for one representative simulated exam, in the comparison section at the end of the notebook (set `BWP_STAN=true`).
 """
 
 # ╔═╡ 1de4fd00-dadd-55ea-885d-1a4b2c7181f4
@@ -117,7 +118,7 @@ The SBC runs 200 fits of this model, many of them to posteriors with funnels tha
 # ╔═╡ eeba460b-c745-551d-81f2-0d1575045acd
 # the model-specific hand-written gradient
 begin
-	const LDP = BayesianWorkflowDHMCPlutoSupport.LogDensityProblems
+	const LDP = LogDensityProblems
 
 	# the log likelihood of the answers, sum(guessing_lpmf.(y, γ[item] .* (α[student] .- β[item]))),
 	# and its gradient with respect to α, β and γ
@@ -154,7 +155,7 @@ begin
 		ℓ::L
 	end
 	struct HandGradient end
-	BayesianWorkflowDHMCPlutoSupport.ADgradient(::HandGradient, ℓ) = IRTGradient(ℓ)
+	LogDensityProblemsAD.ADgradient(::HandGradient, ℓ) = IRTGradient(ℓ)
 	LDP.dimension(g::IRTGradient) = LDP.dimension(g.ℓ)
 	LDP.capabilities(::Type{<:IRTGradient}) = LDP.LogDensityOrder{1}()
 	LDP.logdensity(g::IRTGradient, x) = LDP.logdensity(g.ℓ, x)
@@ -220,8 +221,8 @@ md" ###### The hand-written gradient against ReverseDiff, for a simulated exam a
 # ╔═╡ 3fc979a5-9c80-5099-9493-3fc4beb60b27
 let
 	ℓ = TransformedLogDensity(t_irt, IRTD(gen_irt(Xoshiro(1), hp_chapter)[2]))
-	∇_rd = BayesianWorkflowDHMCPlutoSupport.ADgradient(:ReverseDiff, ℓ)
-	∇_hand = BayesianWorkflowDHMCPlutoSupport.ADgradient(HandGradient(), ℓ)
+	∇_rd = LogDensityProblemsAD.ADgradient(:ReverseDiff, ℓ)
+	∇_hand = LogDensityProblemsAD.ADgradient(HandGradient(), ℓ)
 	diffs = map(1:3) do i
 		x = 0.7 .* randn(Xoshiro(i), LDP.dimension(ℓ))
 		(lp_rd, g_rd), (lp_hand, g_hand) = LDP.logdensity_and_gradient(∇_rd, x), LDP.logdensity_and_gradient(∇_hand, x)

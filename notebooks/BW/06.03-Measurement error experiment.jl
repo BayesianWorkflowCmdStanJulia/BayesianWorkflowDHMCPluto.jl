@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ f8dc2386-952f-421d-8df7-ff1bf914fee2
@@ -30,7 +30,7 @@ notebook_layout()
 
 # ╔═╡ 0185326c-82f5-409e-9dde-fa929f1f35b6
 md"""
-Section 6.3 of the book, following `misc/chapter_06/section_06_03`: measurement error in ``x`` attenuates a regression slope, measurement error in ``y`` does not (Figure 6.3), and exercise 6.10(e), the attenuation as a function of the measurement error. As in the book, the regressions are least-squares fits (the book uses `lm`); there are no Stan models, so this notebook is the CmdStan notebook with the DynamicHMC support package.
+Section 6.3 of the book, following `misc/chapter_06/section_06_03`: measurement error in ``x`` attenuates a regression slope, measurement error in ``y`` does not (Figure 6.3), and exercise 6.10(e), the attenuation as a function of the measurement error. As in the book, the regressions are least-squares fits (the book uses `lm`); there are no Stan models, so this notebook is the CmdStan notebook with DynamicHMC.jl.
 """
 
 # ╔═╡ 84b81c3a-3922-411d-b41c-6a352dd6319a

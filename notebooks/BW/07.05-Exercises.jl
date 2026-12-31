@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ 4d73e393-0d1e-449a-b09d-18375a13b4f8
@@ -223,7 +223,7 @@ Incentives raise response rates by a few percentage points, more for higher valu
 "
 
 # ╔═╡ 1df85e3c-1c9d-4b45-a9c7-a0588fdb61c8
-md"""###### The DynamicHMC translation: `binomial_logit` is `binomial_logit_lpmf` of the support package; the error terms `eps` are 101 more parameters. The generated quantity `apc_incentive` is computed from the draws.
+md"""###### The DynamicHMC translation: `binomial_logit` is `binomial_logit_lpmf` of BayesianWorkflow.jl; the error terms `eps` are 101 more parameters. The generated quantity `apc_incentive` is computed from the draws.
 ```stan
 data {
   int<lower=0> N, J;

@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ 29a21818-e309-4175-9bb0-99ce3e362260
@@ -49,7 +49,7 @@ md"
 
 # ╔═╡ 5fbaab3e-e78f-4577-a41f-0d9c49a29f11
 md"
-Now a uniform prior on ``\phi = \text{logit}(\theta)`` instead, with the book's Stan program. In the DynamicHMC translation `binomial_logit` is `binomial_logit_lpmf` of the support package, and the generated quantity `theta` is computed from the draws.
+Now a uniform prior on ``\phi = \text{logit}(\theta)`` instead, with the book's Stan program. In the DynamicHMC translation `binomial_logit` is `binomial_logit_lpmf` of BayesianWorkflow.jl, and the generated quantity `theta` is computed from the draws.
 "
 
 # ╔═╡ 4945a770-413f-4bb7-94bf-cc2431e98dbe

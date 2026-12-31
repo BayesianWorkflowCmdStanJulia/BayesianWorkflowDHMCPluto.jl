@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ abdea6ce-c59c-fcbe-939e-20922a67c919
@@ -94,11 +94,11 @@ function curve_grid(title, xlab, xvar, ys, curves, labels; guess = 0.0, ndraws =
 end;
 
 # ╔═╡ 0ca5126a-cda2-5487-a373-b2a4a5ad16db
-md" ##### Helpers from the support package."
+md" ##### Helpers from BayesianWorkflow.jl."
 
 # ╔═╡ cc3d42bb-09d3-04d4-9fac-369ea40d4622
 md"
-Stan's `vector<offset=mu, multiplier=sigma>[K] a` (used from the multilevel model on) samples ``a`` on the unconstrained scale ``a^{\text{raw}} = (a - \mu)/\sigma``. The DynamicHMC models below do the same explicitly: they sample `a_raw` with a normal(0, 1) prior, which is ``a \sim \text{normal}(\mu, \sigma)`` plus the log Jacobian of ``a = \mu + \sigma a^{\text{raw}}``, and `add_affine!` adds ``a`` to the draws, with Stan's names `a.1`, `a.2`, …. `guessing_lpmf` (the guessing model's log probability) and `divergences` also come with the support package.
+Stan's `vector<offset=mu, multiplier=sigma>[K] a` (used from the multilevel model on) samples ``a`` on the unconstrained scale ``a^{\text{raw}} = (a - \mu)/\sigma``. The DynamicHMC models below do the same explicitly: they sample `a_raw` with a normal(0, 1) prior, which is ``a \sim \text{normal}(\mu, \sigma)`` plus the log Jacobian of ``a = \mu + \sigma a^{\text{raw}}``, and `add_affine!` adds ``a`` to the draws, with Stan's names `a.1`, `a.2`, …. `guessing_lpmf` (the guessing model's log probability) and `divergences` also come with BayesianWorkflow.jl.
 "
 
 # ╔═╡ 9abcfa84-2032-f745-0074-3a189722ccc7
@@ -360,7 +360,7 @@ model {
   y ~ bernoulli(0.25 + 0.75*inv_logit(a + b*x_adj));
 }
 ```
-###### The DynamicHMC translation, with `guessing_lpmf` (of the support package) for the Bernoulli log probability:
+###### The DynamicHMC translation, with `guessing_lpmf` (of BayesianWorkflow.jl) for the Bernoulli log probability:
 """
 
 # ╔═╡ 98db7340-2ae6-ef18-bb8e-e614aafc5b9d

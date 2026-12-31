@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ 789def6e-3817-5842-9ee8-1514e95a40a8
@@ -32,7 +32,7 @@ notebook_layout()
 md"""
 The logistic regression submodel: SBC with only 10 simulated datasets, plots of simulated values against posterior estimates, and the log likelihood as a derived quantity find two bugs.
 
-As in the 31.01 notebook, each Stan program is translated to a DynamicHMC.jl model (the cell directly below its Stan code), and `dhmc_sbc_run` of the support package replaces `sbc_run` of the CmdStan notebook, with the same simulated datasets. The Stan programs run in the comparison section at the end (set `BWP_STAN=true`).
+As in the 31.01 notebook, each Stan program is translated to a DynamicHMC.jl model (the cell directly below its Stan code), and `dhmc_sbc_run` of BayesianWorkflow.jl replaces `sbc_run` of the CmdStan notebook, with the same simulated datasets. The Stan programs run in the comparison section at the end (set `BWP_STAN=true`).
 """
 
 # ╔═╡ 03ca3a6c-1918-5e7d-aafe-91d2ae7c8e37

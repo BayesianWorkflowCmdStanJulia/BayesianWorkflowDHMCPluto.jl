@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ d836dd73-a7e2-4267-9e50-aefe54b86417
@@ -32,7 +32,7 @@ notebook_layout()
 md"""
 Section 10.1 of the book describes scientifically degenerate analyses: statistically valid procedures that do not answer the scientific question. The section has no code; this notebook illustrates two of its examples with simulations: stratifying a randomized experiment on a post-treatment variable (such as an attention check), and reporting the coefficients of control variables as causal effects (the \"Table 2 fallacy\" of Westreich and Greenland 2013).
 
-The notebook has no Stan models; it is the CmdStan notebook run with the DynamicHMC support package.
+The notebook has no Stan models; it is the CmdStan notebook run with DynamicHMC.jl.
 """
 
 # ╔═╡ 011e2674-b1db-4950-a63c-9d3dbfcb5b91

@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ 63a08bc3-ae68-496c-96c1-086ac996c816
@@ -100,7 +100,7 @@ model {
   y ~ binomial_logit(n, a + b*x);
 }
 ```
-###### The DynamicHMC translation: no prior statements, so the log density is the log likelihood alone (a uniform prior). `binomial_logit_lpmf` of the support package is Stan's `binomial_logit`.
+###### The DynamicHMC translation: no prior statements, so the log density is the log likelihood alone (a uniform prior). `binomial_logit_lpmf` of BayesianWorkflow.jl is Stan's `binomial_logit`.
 """
 
 # ╔═╡ 2277601b-c447-4391-9e9f-d787699f7a78

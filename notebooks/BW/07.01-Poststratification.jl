@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ ee5f0d41-3bff-4b9d-880e-b72c1dd1c94c
@@ -112,7 +112,7 @@ A multilevel logistic regression with varying intercepts for age and education a
 "
 
 # ╔═╡ f9885e74-7ec6-4c34-8504-3657698c2dfa
-md"""###### The DynamicHMC translation of the Stan program below: the data become the fields of `MRP`, the `model` block its log density. Stan's `binomial_logit` is `binomial_logit_lpmf` of the support package, `<lower=0>` is `asℝ₊`. The transformed parameters (`a_age`, `a_edu`, `eta`) are computed inside the log density, and the generated quantities `theta` from the draws below. Stan's `Sample(; delta = 0.95)` becomes a target acceptance rate of 0.95 in DynamicHMC's step size adaptation.
+md"""###### The DynamicHMC translation of the Stan program below: the data become the fields of `MRP`, the `model` block its log density. Stan's `binomial_logit` is `binomial_logit_lpmf` of BayesianWorkflow.jl, `<lower=0>` is `asℝ₊`. The transformed parameters (`a_age`, `a_edu`, `eta`) are computed inside the log density, and the generated quantities `theta` from the draws below. Stan's `Sample(; delta = 0.95)` becomes a target acceptance rate of 0.95 in DynamicHMC's step size adaptation.
 ```stan
 data {
   int<lower=1> J;

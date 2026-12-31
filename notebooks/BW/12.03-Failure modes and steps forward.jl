@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ a8497a36-2f43-493f-be80-a9d5923883b2
@@ -353,7 +353,7 @@ end
 
 # ╔═╡ c664b082-0273-4e96-b16a-25d317ddb13a
 md"
-The scale of the ``t_4`` model is fixed at 1 here (the book's summary lists only ``\mu``); with a free scale the posterior puts ``\mu`` between the clusters with a large scale instead. The book reports for ``\pm 5``: ``\hat{R}`` 1.7, bulk-ESS 6, tail-ESS 163. Each chain lands in one mode; with 4 chains and equal chances, all four land in the same mode with probability ``2 \cdot 0.5^4 = 12.5\%``, and the multimodality would be missed. The chains here start as Stan's do, at a random point in (-2, 2) (`dhmc_sample_stan_inits` of the support package). The posterior means per chain:
+The scale of the ``t_4`` model is fixed at 1 here (the book's summary lists only ``\mu``); with a free scale the posterior puts ``\mu`` between the clusters with a large scale instead. The book reports for ``\pm 5``: ``\hat{R}`` 1.7, bulk-ESS 6, tail-ESS 163. Each chain lands in one mode; with 4 chains and equal chances, all four land in the same mode with probability ``2 \cdot 0.5^4 = 12.5\%``, and the multimodality would be missed. The chains here start as Stan's do, at a random point in (-2, 2) (`dhmc_sample_stan_inits` of BayesianWorkflow.jl). The posterior means per chain:
 "
 
 # ╔═╡ 460815cd-8c37-44cc-a2b1-405c9de1fda6
@@ -424,7 +424,7 @@ model {
   y ~ poisson_log_glm(x, alpha, beta);
 }
 ```
-###### The DynamicHMC translation: `poisson_log_glm(x, alpha, beta)` is the Poisson likelihood with log rate ``\alpha + x\beta``, `poisson_log_lpmf` of the support package."""
+###### The DynamicHMC translation: `poisson_log_glm(x, alpha, beta)` is the Poisson likelihood with log rate ``\alpha + x\beta``, `poisson_log_lpmf` of BayesianWorkflow.jl."""
 
 # ╔═╡ f73dc258-a1db-499c-b217-c524c9f631b4
 begin

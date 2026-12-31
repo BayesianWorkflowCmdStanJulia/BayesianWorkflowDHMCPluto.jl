@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ bfc611e4-3ce3-4e86-8529-28307bff2b87
@@ -62,7 +62,7 @@ md" #### A first program, without priors."
 
 # ╔═╡ aa9462d1-7ab0-45b5-989b-9dfa0e3de086
 md"
-In Stan, the bounds on the data document and check the inputs: Stan stops with an error if a count of deaths is negative or larger than the number of rats. `binomial_logit` combines the distribution and the inverse logit link in a numerically more stable computation; the support package's `binomial_logit_lpmf` does the same in Julia.
+In Stan, the bounds on the data document and check the inputs: Stan stops with an error if a count of deaths is negative or larger than the number of rats. `binomial_logit` combines the distribution and the inverse logit link in a numerically more stable computation; BayesianWorkflow.jl's `binomial_logit_lpmf` does the same in Julia.
 
 The book compiles every model in *pedantic mode*, which catches common oversights. A Julia log density has no such compiler check; the stanc warnings of the Stan programs are shown in the comparison section at the end (`stanc_warnings` needs CmdStan).
 "

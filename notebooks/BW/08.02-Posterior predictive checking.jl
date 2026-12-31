@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ 496bccf1-66b9-49b0-bd8d-f38788692059
@@ -91,7 +91,7 @@ end;
 
 # ╔═╡ 9e229a5f-1f22-476d-962b-f1fdd0ba4a32
 md"""
-`binomial_logit` is `binomial_logit_lpmf` of the support package.
+`binomial_logit` is `binomial_logit_lpmf` of BayesianWorkflow.jl.
 
 ```stan
 data {

@@ -16,11 +16,12 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
+	using ForwardDiff: ForwardDiff
 
 	# L-BFGS for the initial values (in place of Stan's Pathfinder)
 	using Optim
-	const FD = BayesianWorkflowDHMCPlutoSupport.ForwardDiff
+	const FD = ForwardDiff
 end
 
 # ╔═╡ 0b216b09-0b85-4052-b7b4-38dcc4cc11e3

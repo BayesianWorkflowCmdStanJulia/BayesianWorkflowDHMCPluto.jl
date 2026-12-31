@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ 35206b84-dbf1-5e89-93d5-f45e222afc26
@@ -32,7 +32,7 @@ notebook_layout()
 md"""
 The target model is a two-component Poisson mixture whose mixing probability depends on predictors through a logistic regression. We build and check the two submodels separately, starting with the mixture with a constant mixing probability, using single fits to simulated data and simulation-based calibration (SBC).
 
-The CmdStan notebook fits the Stan programs with CmdStan, and runs SBC with `sbc_run` of BayesianWorkflowCmdStanPlutoSupport. Here every Stan program is translated to a DynamicHMC.jl model (the cell directly below its Stan code), and `dhmc_sbc_run` of the support package runs SBC with DynamicHMC: same arguments, same simulated datasets (same generators and seeds), same result table. The Stan programs themselves run in the comparison section at the end of the notebook (set `BWP_STAN=true`).
+The CmdStan notebook fits the Stan programs with CmdStan, and runs SBC with `sbc_run`. Here every Stan program is translated to a DynamicHMC.jl model (the cell directly below its Stan code), and `dhmc_sbc_run` of BayesianWorkflow.jl runs SBC with DynamicHMC: same arguments, same simulated datasets (same generators and seeds), same result table. The Stan programs themselves run in the comparison section at the end of the notebook (set `BWP_STAN=true`).
 """
 
 # ╔═╡ 24a08a65-0639-5305-8f73-b17068f2b1ac
@@ -212,7 +212,7 @@ model {
   target += normal_lpdf(mu | 3, 1);
 }
 ```
-###### The DynamicHMC translation: Stan's `ordered[2]` is `OrderedVector(2)` of the support package (the same transform as Stan's, ``\mu_2 = \mu_1 + e^{x_2}``); the draws are named `mu.1` and `mu.2`, as in Stan."""
+###### The DynamicHMC translation: Stan's `ordered[2]` is `OrderedVector(2)` of BayesianWorkflow.jl (the same transform as Stan's, ``\mu_2 = \mu_1 + e^{x_2}``); the draws are named `mu.1` and `mu.2`, as in Stan."""
 
 # ╔═╡ d5962849-1816-563c-beff-10423626a27a
 begin
