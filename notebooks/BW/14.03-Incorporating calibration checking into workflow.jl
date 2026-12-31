@@ -19,7 +19,7 @@ begin
 	using Optim
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ a9601668-2062-51de-ad57-292b00cfeb80
@@ -35,7 +35,7 @@ notebook_layout()
 md"""
 Section 14.3 of the book has no code; this notebook illustrates its points: wide priors produce extreme simulated datasets (a logistic regression with normal(0, 100) priors) and a rejection step for them, SBC as a test that a model implementation matches its generator, and posterior SBC for the bioassay model, which can detect an approximate inference algorithm that is not coherent with Bayesian updating.
 
-The CmdStan notebook fits each simulated dataset with CmdStan through `sbc_run` of BayesianWorkflowCmdStanPlutoSupport. Here `dhmc_sbc_run` of the support package does the same with DynamicHMC.jl: it takes the same arguments as `sbc_run`, except that the `StanModel` is replaced by a function that builds the DynamicHMC model for a dataset and its transformation, and it returns the same table. The simulated datasets of the prior SBC runs are the same as in the CmdStan notebook (same generators, same seeds). CmdStan's mean-field ADVI (`Variational()`) is replaced by `advi` of the 13.02 notebook (the second cell below): it finds the optimum of the ELBO with L-BFGS on a fixed set of draws, where Stan's ADVI uses stochastic gradient ascent. The Stan programs are run once each, for one representative dataset, in the comparison section at the end of the notebook (set `BWP_STAN=true`).
+The CmdStan notebook fits each simulated dataset with CmdStan through `sbc_run`. Here `dhmc_sbc_run` of BayesianWorkflow.jl does the same with DynamicHMC.jl: it takes the same arguments as `sbc_run`, except that the `StanModel` is replaced by a function that builds the DynamicHMC model for a dataset and its transformation, and it returns the same table. The simulated datasets of the prior SBC runs are the same as in the CmdStan notebook (same generators, same seeds). CmdStan's mean-field ADVI (`Variational()`) is replaced by `advi` of the 13.02 notebook (the second cell below): it finds the optimum of the ELBO with L-BFGS on a fixed set of draws, where Stan's ADVI uses stochastic gradient ascent. The Stan programs are run once each, for one representative dataset, in the comparison section at the end of the notebook (set `BWP_STAN=true`).
 """
 
 # ╔═╡ e68c03ec-014d-5893-831a-778c5685d8d3

@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ 53f9e28f-ee76-4674-af0b-6f57b0a95ec9
@@ -470,7 +470,7 @@ end;
 begin
 	# the draws with Stan's names, including the transformed parameters, the chain and the log density
 	function hmm_draws(r, m)
-		S = BayesianWorkflowDHMCPlutoSupport
+		S = BayesianWorkflow
 		rows = [let θ = TransformVariables.transform(r.transformation, q), mu = mu_of(m, θ)
 				(; mu, θ.sigma, θ.mixp, θ.xangle, θ.yangle, tpm = permutedims(hcat(θ.tpm1, θ.tpm2)), θ.initial_dist,
 					shape = mu .^ 2 ./ θ.sigma .^ 2, rate = mu ./ θ.sigma .^ 2,

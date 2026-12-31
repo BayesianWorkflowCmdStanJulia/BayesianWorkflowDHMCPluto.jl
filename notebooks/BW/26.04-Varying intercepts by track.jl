@@ -16,7 +16,8 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
+	using LogDensityProblems, LogDensityProblemsAD, TransformedLogDensities
 end
 
 # ╔═╡ 644ce92b-ca1a-4008-8329-009616ad8ab4
@@ -92,7 +93,7 @@ end;
 
 # ╔═╡ 5c358f7b-ddb0-4a35-b617-f0d3210e8ce6
 begin
-	using BayesianWorkflowDHMCPlutoSupport: ForwardDiff
+	using ForwardDiff: ForwardDiff
 	struct SharkHMMCRE
 		d::SharkData
 		X::Matrix{Float64}               # the covariates, transposed: column t is Stan's covs[t]
@@ -143,7 +144,7 @@ begin
 		ng::Int     # number of unconstrained shared parameters
 	end
 	TrackwiseGradient(m, t) = TrackwiseGradient(m, t,
-		BayesianWorkflowDHMCPlutoSupport.ADgradient(:ForwardDiff, TransformedLogDensity(t_cre_shared, cre_shared_prior)),
+		LogDensityProblemsAD.ADgradient(:ForwardDiff, TransformedLogDensity(t_cre_shared, cre_shared_prior)),
 		TransformVariables.dimension(t_cre_shared))
 	LogDensityProblems.dimension(p::TrackwiseGradient) = TransformVariables.dimension(p.t)
 	LogDensityProblems.capabilities(::Type{<:TrackwiseGradient}) = LogDensityProblems.LogDensityOrder{1}()
@@ -394,7 +395,7 @@ end;
 begin
 	# the draws with Stan's names, including the transformed parameters, the chain and the log density
 	function hmm_draws(r, m)
-		S = BayesianWorkflowDHMCPlutoSupport
+		S = BayesianWorkflow
 		rows = [let θ = TransformVariables.transform(r.transformation, q), mu = θ.mu
 				(; mu, θ.sigma, θ.mixp, θ.xangle, θ.yangle, tpm = permutedims(hcat(θ.tpm1, θ.tpm2)), θ.initial_dist,
 					shape = mu .^ 2 ./ θ.sigma .^ 2, rate = mu ./ θ.sigma .^ 2,

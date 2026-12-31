@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ 92c34fdf-dc7f-462b-a46c-176562c0f92e
@@ -290,7 +290,7 @@ end
 
 # ╔═╡ 70403f50-336b-4b48-870f-3f9428ed994d
 md"
-A function that is used in more than one notebook moves into the support package of this project, where it is tested once (`test/` in `BayesianWorkflowDHMCPlutoSupport`) instead of being copied: `dhmc_sample`, `posterior_df`, `pointwise_loglik` and the SBC helpers of Chapter 14 went that way. Not every cell needs this. Generalizing code that is run once costs time and adds options nobody uses; the point is to notice when code starts being reused, and to generalize it then rather than make a second copy.
+A function that is used in more than one notebook moves into BayesianWorkflow.jl, the package that the notebook projects share, where it is tested once (in its `test/` folder) instead of being copied: `dhmc_sample`, `posterior_df`, `pointwise_loglik` and the SBC helpers of Chapter 14 went that way. Not every cell needs this. Generalizing code that is run once costs time and adds options nobody uses; the point is to notice when code starts being reused, and to generalize it then rather than make a second copy.
 "
 
 # ╔═╡ 9d83989a-5e38-4b63-be76-d511e19e7356

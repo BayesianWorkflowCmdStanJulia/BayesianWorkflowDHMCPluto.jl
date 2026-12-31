@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ 1c91c829-1f7d-429b-bb7a-32e867b657e9
@@ -338,7 +338,7 @@ generated quantities {
   }
 }
 ```
-###### The DynamicHMC translation: `poisson_log_lpmf` and `neg_binomial_2_log_lpmf` come with the support package; Stan's `log_inv_logit(x)` is `-log1pexp(-x)` and `log1m_inv_logit(x)` is `-log1pexp(x)`. As for the sleep models, `t_roach(m)` includes only the parameters the model uses, with Stan's names (`phi.1`, `tau_s.1`, …)."""
+###### The DynamicHMC translation: `poisson_log_lpmf` and `neg_binomial_2_log_lpmf` come with BayesianWorkflow.jl; Stan's `log_inv_logit(x)` is `-log1pexp(-x)` and `log1m_inv_logit(x)` is `-log1pexp(x)`. As for the sleep models, `t_roach(m)` includes only the parameters the model uses, with Stan's names (`phi.1`, `tau_s.1`, …)."""
 
 # ╔═╡ adf229f1-47ca-41d5-904f-74dd26dc0647
 begin

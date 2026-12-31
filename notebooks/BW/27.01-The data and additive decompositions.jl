@@ -16,7 +16,8 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
+	using LogDensityProblems, LogDensityProblemsAD, TransformedLogDensities
 end
 
 # ╔═╡ 1f21d085-84cb-5ebd-bfe7-b049dd0235bf
@@ -243,10 +244,10 @@ md"""
 """
 
 # ╔═╡ 46a9cccc-abdb-5e63-80f2-0c8504f14cf5
-# the hand-written gradient for `ad = :manual` (`ManualGradient` of the support package)
+# the hand-written gradient for `ad = :manual` (`ManualGradient` of BayesianWorkflow.jl)
 begin
 	const LDP = LogDensityProblems
-	BayesianWorkflowDHMCPlutoSupport.ADgradient(::Val{:manual}, ℓ::TransformedLogDensity{<:Any, AdditiveBirths}) =
+	LogDensityProblemsAD.ADgradient(::Val{:manual}, ℓ::TransformedLogDensity{<:Any, AdditiveBirths}) =
 		ManualGradient(ℓ, θ -> logpost_grad(ℓ.log_density_function, θ))
 end;
 
@@ -258,8 +259,8 @@ md" ###### The hand-written gradient against ForwardDiff, at a random point (lar
 let
 	ℓ = TransformedLogDensity(t_add, m_add)
 	x = [mean(m_add.y); 0.05 .* randn(Xoshiro(1), LDP.dimension(ℓ) - 1)]
-	lp, G = LDP.logdensity_and_gradient(BayesianWorkflowDHMCPlutoSupport.ADgradient(:manual, ℓ), x)
-	lp_fd, G_fd = LDP.logdensity_and_gradient(BayesianWorkflowDHMCPlutoSupport.ADgradient(:ForwardDiff, ℓ), x)
+	lp, G = LDP.logdensity_and_gradient(LogDensityProblemsAD.ADgradient(:manual, ℓ), x)
+	lp_fd, G_fd = LDP.logdensity_and_gradient(LogDensityProblemsAD.ADgradient(:ForwardDiff, ℓ), x)
 	(max_diff_logdensity = abs(lp - lp_fd), max_rel_diff_gradient = maximum(abs, G .- G_fd) / maximum(abs, G_fd))
 end
 

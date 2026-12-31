@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ a5e815ec-48d0-4eca-8b9b-c3dbf9e181a6
@@ -243,7 +243,7 @@ end
 
 # ╔═╡ f14e6700-4cbb-4c73-89c7-6015654ef1e6
 md"
-The data were simulated with coefficients (0.3, 1.2, -0.5). Both models estimate the coefficient of ``x`` at about 1.0 and the second puts ``z`` at about -0.3: with 300 binary answers and a guessing floor, the coefficients are only roughly determined, and leaving out ``z`` changes little here. The support package of this project is the same idea on a larger scale: functions used in many notebooks are written and tested once.
+The data were simulated with coefficients (0.3, 1.2, -0.5). Both models estimate the coefficient of ``x`` at about 1.0 and the second puts ``z`` at about -0.3: with 300 binary answers and a guessing floor, the coefficients are only roughly determined, and leaving out ``z`` changes little here. BayesianWorkflow.jl, the package that the notebook projects share, is the same idea on a larger scale: functions used in many notebooks are written and tested once.
 "
 
 # ╔═╡ 1b766053-22ec-4c38-8d55-d2fa67a10cdb

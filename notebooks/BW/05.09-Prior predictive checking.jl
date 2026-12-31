@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ 87e6df93-ac17-4332-9a0b-4c123204fc2f
@@ -30,7 +30,7 @@ notebook_layout()
 
 # ╔═╡ 015cb2e0-827e-44dd-bdf0-5be3c885169b
 md"""
-Section 5.9 of the book, following `misc/chapter_05/section_05_09`: prior predictive simulations for a logistic regression (Figure 5.5), for the linear model of the Kilpisjärvi temperatures (Figure 5.7), and for logistic regressions with more and more predictors (Figure 5.8, and exercise 5.4). These need no Stan or DynamicHMC model: simulating from the prior and the data model is direct, so this notebook is the same as the CmdStan one apart from the support package.
+Section 5.9 of the book, following `misc/chapter_05/section_05_09`: prior predictive simulations for a logistic regression (Figure 5.5), for the linear model of the Kilpisjärvi temperatures (Figure 5.7), and for logistic regressions with more and more predictors (Figure 5.8, and exercise 5.4). These need no Stan or DynamicHMC model: simulating from the prior and the data model is direct, so this notebook is the same as the CmdStan one apart from the packages it loads.
 """
 
 # ╔═╡ b22e1bbd-f921-4dcb-acc8-be36d209fede

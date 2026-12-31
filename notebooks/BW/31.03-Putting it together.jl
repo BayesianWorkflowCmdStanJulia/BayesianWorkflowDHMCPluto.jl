@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ c12cad69-d9bf-5eb0-af78-f7e75bbe8bf5
@@ -32,7 +32,7 @@ notebook_layout()
 md"""
 The combined model: many datasets give fits with divergent transitions, which can be avoided by rejecting simulated datasets whose variance-to-mean ratio is small. The model then passes SBC with 500 simulations; the coverage and the simulated vs estimated values show what an experiment of this size can learn.
 
-As in the 31.01 and 31.02 notebooks, the Stan program is translated to a DynamicHMC.jl model (the cell directly below its Stan code), and `dhmc_sbc_run` of the support package replaces `sbc_run` of the CmdStan notebook, with the same simulated datasets. To keep the run time of the 700 fits reasonable (the fits run one after another), the fits of the first SBC run (200 simulations, used for the divergent transitions and Figure 31.9) use 4 chains of 250 draws instead of Stan's 1000 (1000 draws, thinned to ``M = 100`` for the ranks as before); the final run with 500 simulations uses 4 chains of 1000 draws, as Stan. (With 250 draws per chain, ``\hat{R}`` of these short chains is above 1.01 in about 40% of the fits.) The Stan program runs in the comparison section at the end (set `BWP_STAN=true`).
+As in the 31.01 and 31.02 notebooks, the Stan program is translated to a DynamicHMC.jl model (the cell directly below its Stan code), and `dhmc_sbc_run` of BayesianWorkflow.jl replaces `sbc_run` of the CmdStan notebook, with the same simulated datasets. To keep the run time of the 700 fits reasonable (the fits run one after another), the fits of the first SBC run (200 simulations, used for the divergent transitions and Figure 31.9) use 4 chains of 250 draws instead of Stan's 1000 (1000 draws, thinned to ``M = 100`` for the ranks as before); the final run with 500 simulations uses 4 chains of 1000 draws, as Stan. (With 250 draws per chain, ``\hat{R}`` of these short chains is above 1.01 in about 40% of the fits.) The Stan program runs in the comparison section at the end (set `BWP_STAN=true`).
 """
 
 # ╔═╡ f31a09d9-2abe-5628-8c72-57ce0d8e3779

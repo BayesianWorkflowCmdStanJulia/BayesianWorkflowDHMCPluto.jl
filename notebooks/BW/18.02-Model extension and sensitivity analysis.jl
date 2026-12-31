@@ -14,7 +14,7 @@ Pkg.activate(expanduser("~/.julia/dev/BayesianWorkflowDHMCPluto"))
 begin
 	using CairoMakie
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ 0359c3c9-1cd0-49e7-9117-8e980249819c

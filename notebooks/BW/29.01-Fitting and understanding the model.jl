@@ -14,7 +14,7 @@ Pkg.activate(expanduser("~/.julia/dev/BayesianWorkflowDHMCPluto"))
 begin
 	using CairoMakie
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ a03fb2e5-facc-4642-9f28-68daa855381e
@@ -33,7 +33,7 @@ notebook_layout()
 md"""
 51,953 yes/no answers of 2409 respondents to 27 questions on whether a vehicle violates the rule "No vehicles in the park". A logistic item-response model with varying intercepts for respondents and items, first fitted with marginal maximum likelihood (MixedModels.jl, as lme4 in the book).
 
-This section of the book has no Stan models (the Bayesian fits follow in 29.02 and 29.03), so this notebook is the same as the CmdStan notebook, apart from the project and the support package.
+This section of the book has no Stan models (the Bayesian fits follow in 29.02 and 29.03), so this notebook is the same as the CmdStan notebook, apart from the project and the packages it loads.
 """
 
 # ╔═╡ 633f10e5-c530-4be6-ac76-a2d77118b7b2

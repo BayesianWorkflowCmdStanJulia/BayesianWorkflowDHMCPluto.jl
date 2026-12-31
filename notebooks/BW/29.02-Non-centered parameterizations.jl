@@ -14,7 +14,9 @@ Pkg.activate(expanduser("~/.julia/dev/BayesianWorkflowDHMCPluto"))
 begin
 	using CairoMakie
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
+	using LogDensityProblems, LogDensityProblemsAD, TransformedLogDensities
+	using Optim: Optim
 end
 
 # ╔═╡ 15a333e6-17c7-4899-ba50-d744bf8d1c15
@@ -206,10 +208,10 @@ md"""
 """
 
 # ╔═╡ 40c0bc69-2c7a-4b03-b481-1d3a4597a4f2
-# the hand-written gradient for `ad = :manual` (`ManualGradient` of the support package)
+# the hand-written gradient for `ad = :manual` (`ManualGradient` of BayesianWorkflow.jl)
 begin
 	const LDP = LogDensityProblems
-	BayesianWorkflowDHMCPlutoSupport.ADgradient(::Val{:manual}, ℓ::TransformedLogDensity{<:Any, ParkIRT}) =
+	LogDensityProblemsAD.ADgradient(::Val{:manual}, ℓ::TransformedLogDensity{<:Any, ParkIRT}) =
 		ManualGradient(ℓ, θ -> park_logpost_grad(ℓ.log_density_function, θ))
 end;
 
@@ -222,8 +224,8 @@ DataFrame(map((:noncentered, :noncentered_stz)) do p
 	m = ParkIRT(park_data, p)
 	ℓ = TransformedLogDensity(park_transformation(m), m)
 	x = 0.3 .* randn(Xoshiro(1), LDP.dimension(ℓ))
-	lp, G = LDP.logdensity_and_gradient(BayesianWorkflowDHMCPlutoSupport.ADgradient(:manual, ℓ), x)
-	lp_fd, G_fd = LDP.logdensity_and_gradient(BayesianWorkflowDHMCPlutoSupport.ADgradient(:ForwardDiff, ℓ), x)
+	lp, G = LDP.logdensity_and_gradient(LogDensityProblemsAD.ADgradient(:manual, ℓ), x)
+	lp_fd, G_fd = LDP.logdensity_and_gradient(LogDensityProblemsAD.ADgradient(:ForwardDiff, ℓ), x)
 	(param = p, max_diff_logdensity = abs(lp - lp_fd), max_rel_diff_gradient = maximum(abs, G .- G_fd) / maximum(abs, G_fd))
 end)
 
@@ -238,7 +240,7 @@ begin
 	function park_sample(m::ParkIRT; ndraws = 1000, nchains = 4, rng = Xoshiro(1),
 			warmup_stages = default_warmup_stages(), init_radius = 0.1)
 		t = park_transformation(m)
-		∇ℓ = BayesianWorkflowDHMCPlutoSupport.ADgradient(:manual, TransformedLogDensity(t, m))
+		∇ℓ = LogDensityProblemsAD.ADgradient(:manual, TransformedLogDensity(t, m))
 		fg(x) = LDP.logdensity_and_gradient(∇ℓ, x)
 		t0 = time_ns()
 		# initial metric: the inverse of the diagonal of the Hessian at the mode of the other
@@ -246,9 +248,9 @@ begin
 		q̂ = collect(TransformVariables.inverse(t, merge(park_init(m), (sigma_respondent = 2.0, sigma_item = 2.0))))
 		free = setdiff(eachindex(q̂), (2:3) .+ size(m.X, 2))
 		full(z) = (q = copy(q̂); q[free] .= z; q)
-		opt = BayesianWorkflowDHMCPlutoSupport.Optim.optimize(z -> -fg(full(z))[1],
-			(G, z) -> (G .= .-fg(full(z))[2][free]), q̂[free], BayesianWorkflowDHMCPlutoSupport.Optim.LBFGS())
-		q̂ = full(BayesianWorkflowDHMCPlutoSupport.Optim.minimizer(opt))
+		opt = Optim.optimize(z -> -fg(full(z))[1],
+			(G, z) -> (G .= .-fg(full(z))[2][free]), q̂[free], Optim.LBFGS())
+		q̂ = full(Optim.minimizer(opt))
 		g0 = fg(q̂)[2]
 		δ = 1e-5
 		h = map(eachindex(q̂)) do i
@@ -266,8 +268,8 @@ begin
 			push!(elapsed, (time_ns() - t1) / 1e9 + (c == 1 ? t_metric : 0.0))
 			ch
 		end
-		names = BayesianWorkflowDHMCPlutoSupport.flat_names(TransformVariables.transform(t, first(chains).posterior_matrix[:, 1]))
-		BayesianWorkflowDHMCPlutoSupport.DHMCResult(t, names, chains, elapsed)
+		names = BayesianWorkflow.flat_names(TransformVariables.transform(t, first(chains).posterior_matrix[:, 1]))
+		DHMCResult(t, names, chains, elapsed)
 	end
 	# the draws with Stan's names: a, b, the sigmas, (z_respondent, z_item,) a_respondent, a_item
 	function park_post(r, m::ParkIRT)

@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ 20e3abbd-6747-4e5d-a156-7fd54dfb3589
@@ -30,7 +30,7 @@ notebook_layout()
 
 # ╔═╡ 1702fd1f-3aab-49e3-82de-96e2f30eb4af
 md"""
-Figures 14.3 and 14.4 and the ``\gamma`` statistic of eq. (14.1). The book's code uses `SBC_example_results(\"visualizations\")` of the R package SBC; here the six scenarios are simulated directly. The notebook has no Stan models (no fits at all), so it is the CmdStan notebook with the DynamicHMC support package. The true value is drawn from ``\text{normal}(0, 1)``, and the 99 \"posterior\" draws come from a distribution that is right (exact match) or wrong in a specific way.
+Figures 14.3 and 14.4 and the ``\gamma`` statistic of eq. (14.1). The book's code uses `SBC_example_results(\"visualizations\")` of the R package SBC; here the six scenarios are simulated directly. The notebook has no Stan models (no fits at all), so it is the CmdStan notebook with DynamicHMC.jl. The true value is drawn from ``\text{normal}(0, 1)``, and the 99 \"posterior\" draws come from a distribution that is right (exact match) or wrong in a specific way.
 """
 
 # ╔═╡ 5c591941-01ce-400a-a74e-4b44ac40fb1b

@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ d88c4346-bc5c-4b77-8461-3d70e4d4b1a4
@@ -32,7 +32,7 @@ notebook_layout()
 md"""
 Section 8.1 of the book, following `misc/chapter_08/section_08_01/reverse_engineering.R`: exploring the 40,000 simulations of the Fivethirtyeight forecast of the 2020 U.S. presidential election (Figures 8.3 and 8.4). Figures 8.1 and 8.2 come from a published analysis whose data are not in the book's repository.
 
-This section has no Stan models: the notebook is the CmdStan notebook, run with the DynamicHMC support package.
+This section has no Stan models: the notebook is the CmdStan notebook, run with DynamicHMC.jl.
 """
 
 # ╔═╡ 8ec1d92a-3f75-46fa-84ec-153c71a139dd

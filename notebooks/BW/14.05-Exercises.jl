@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ 14f93492-f653-563b-9953-b6380bc34e18
@@ -32,7 +32,7 @@ notebook_layout()
 md"""
 SBC for the reciprocal regression of exercise 12.4 (14.1) and for the bioassay model of Section 3.5 (14.2). Exercises 14.3 and 14.4 and exercise 14.5 (the exam model of Section 4.4) are in the next two notebooks.
 
-The CmdStan notebook fits each simulated dataset with CmdStan through `sbc_run` of BayesianWorkflowCmdStanPlutoSupport. Here `dhmc_sbc_run` of the support package does the same with DynamicHMC.jl: it takes the same arguments as `sbc_run`, except that the `StanModel` is replaced by a function that builds the DynamicHMC model for a dataset and its transformation, and it returns the same table. The simulated datasets are the same as in the CmdStan notebook (same generators, same seeds). The Stan programs are run once each, for one representative dataset, in the comparison section at the end of the notebook (set `BWP_STAN=true`).
+The CmdStan notebook fits each simulated dataset with CmdStan through `sbc_run`. Here `dhmc_sbc_run` of BayesianWorkflow.jl does the same with DynamicHMC.jl: it takes the same arguments as `sbc_run`, except that the `StanModel` is replaced by a function that builds the DynamicHMC model for a dataset and its transformation, and it returns the same table. The simulated datasets are the same as in the CmdStan notebook (same generators, same seeds). The Stan programs are run once each, for one representative dataset, in the comparison section at the end of the notebook (set `BWP_STAN=true`).
 """
 
 # ╔═╡ bebdeebc-de8a-5123-93ed-4b2e18e54882

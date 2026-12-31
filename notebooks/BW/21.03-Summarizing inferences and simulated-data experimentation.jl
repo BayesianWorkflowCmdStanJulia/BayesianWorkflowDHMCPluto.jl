@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ 1bccee7a-c994-47e5-a4de-cfcafb8391b5
@@ -102,7 +102,7 @@ begin
 	DogsData(data::NamedTuple) = DogsData(data.y, data.T_obs)
 	# the trials in the likelihood
 	obs_trials(d::DogsData) = 2:d.T_obs
-	# sums of Bernoulli log probabilities: bernoulli_logit_sum and bernoulli_log_sum of the support package
+	# sums of Bernoulli log probabilities: bernoulli_logit_sum and bernoulli_log_sum of BayesianWorkflow.jl
 	# Stan's student_t_lpdf(x | 3, 0, s)
 	student_t3_lpdf(x, s) = logpdf(TDist(3), x / s) - log(s)
 	# simulate the dogs of the logarithmic model trial by trial, given each dog's a and b

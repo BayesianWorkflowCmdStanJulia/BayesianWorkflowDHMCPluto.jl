@@ -16,7 +16,7 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ fecce861-b439-402a-a9cd-371a29f43961
@@ -242,7 +242,7 @@ md" ### This project under version control."
 
 # ╔═╡ 6adafcb3-d59b-4328-8aeb-98109f655977
 md"
-The notebooks and the support package are each a Git repository. A result is only traceable to a commit if the files had no uncommitted changes when it was made, so a provenance record contains both the commit and whether the working tree was clean:
+The notebooks and BayesianWorkflow.jl are each a Git repository. A result is only traceable to a commit if the files had no uncommitted changes when it was made, so a provenance record contains both the commit and whether the working tree was clean:
 "
 
 # ╔═╡ d3bb433f-ea56-421a-ba8f-d0c2d0e11805
@@ -259,7 +259,7 @@ function provenance(dir)
 end;
 
 # ╔═╡ e1d09588-2a81-43e7-8186-6706074d1e91
-DataFrame(map(["BayesianWorkflowDHMCPluto", "BayesianWorkflowDHMCPlutoSupport"]) do name
+DataFrame(map(["BayesianWorkflowDHMCPluto", "BayesianWorkflow"]) do name
 	p = provenance(expanduser("~/.julia/dev/$name"))
 	(repository = name, commit = isnothing(p) ? missing : p.commit, uncommitted_changes = isnothing(p) ? missing : p.dirty)
 end)
@@ -271,7 +271,7 @@ end
 
 # ╔═╡ 5f51ea77-dce6-4575-ac14-d8328097eda2
 md"
-In this project the models live as Julia code inside the notebooks (and the Stan programs they translate as strings in the comparison sections), so a notebook file is the unit that is versioned: each chapter is committed separately, and the data a notebook uses are versioned with the support package (`data/`). The repositories are public on GitHub, so anyone can see which code and data produced a figure. For models that guide policy decisions the book points to a public repository as a way to make clear which model, data, inference settings and scripts were used for a report, with the Imperial College COVID-19 models and scripts (Flaxman et al. 2020) as an example.
+In this project the models live as Julia code inside the notebooks (and the Stan programs they translate as strings in the comparison sections), so a notebook file is the unit that is versioned: each chapter is committed separately, and the data a notebook uses are versioned with BayesianWorkflow.jl (`data/`). The repositories are public on GitHub, so anyone can see which code and data produced a figure. For models that guide policy decisions the book points to a public repository as a way to make clear which model, data, inference settings and scripts were used for a report, with the Imperial College COVID-19 models and scripts (Flaxman et al. 2020) as an example.
 "
 
 # ╔═╡ bc6fb7aa-6042-4cb2-91bf-c8d9cf9c07c2

@@ -19,7 +19,7 @@ begin
 	using Optim
 
 	# Support functions, Bayesian Workflow data and DynamicHMC.jl
-	using BayesianWorkflowDHMCPlutoSupport
+	using BayesianWorkflow, DynamicHMC, TransformVariables
 end
 
 # ╔═╡ 1cc33bb2-b8d7-59c6-9e5b-6bfcd104d89d
