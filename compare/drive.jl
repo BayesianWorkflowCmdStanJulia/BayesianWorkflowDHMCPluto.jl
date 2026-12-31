@@ -1,19 +1,18 @@
-# drive.jl <project> <notebook> <outfile>: run the cells in file order, write what each shows
+# drive.jl <project> <notebook> <outfile>: run the xx_cells in file order, write what each shows
 ENV["GKSwstype"] = "nul"
 using REPL, Random
-proj, nb, out = ARGS
-src = read(nb, String)
-src = first(split(src, "# ╔═╡ Cell order:"))
-src = replace(src, r"Pkg\.activate\([^\n]*\)\)" => "Pkg.activate($(repr(proj)); io = devnull)")
-cells = split(src, "# ╔═╡ ")
-mod = Main
+xx_proj, xx_nb, xx_out = ARGS
+xx_src = read(xx_nb, String)
+xx_src = first(split(xx_src, "# ╔═╡ Cell order:"))
+xx_src = replace(xx_src, r"Pkg\.activate\([^\n]*\)\)" => "Pkg.activate($(repr(xx_proj)); io = devnull)")
+xx_cells = split(xx_src, "# ╔═╡ ")
 Random.seed!(0)
-include_string(REPL.softscope, mod, cells[1])
-open(out * ".tmp", "w") do io
-    for c in cells[2:end]
+include_string(REPL.softscope, Main, xx_cells[1])
+open(xx_out * ".tmp", "w") do io
+    for c in xx_cells[2:end]
         id, code = split(c, "\n"; limit = 2)
         v = try
-            include_string(REPL.softscope, mod, code, id)
+            include_string(REPL.softscope, Main, code, id)
         catch e
             println(io, "=== ", id, " ERROR"); showerror(io, e); println(io); flush(io)
             showerror(stderr, e, catch_backtrace()); exit(1)
@@ -28,4 +27,4 @@ open(out * ".tmp", "w") do io
         println(io, first(s, 6000)); flush(io)
     end
 end
-mv(out * ".tmp", out * ".txt"; force = true)
+mv(xx_out * ".tmp", xx_out * ".txt"; force = true)

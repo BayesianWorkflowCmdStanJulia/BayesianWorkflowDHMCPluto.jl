@@ -31,7 +31,7 @@ TransformVariables = "84d833dd-6860-57f9-a1a7-6da5db126cff"
 TransformedLogDensities = "f9bc47f6-f3f8-4f3b-ab21-f8bc73906f26"
 
 [sources]
-BayesianWorkflow = {url = "https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflow.jl.git", rev = "b6f8d9f22316c83d06edcd6ab6487e39528197a1"}
+BayesianWorkflow = {url = "https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflow.jl.git", rev = "1b79ba59c6d50fca3552d2bef943d6084d98417d"}
 StatBookSuiteTools = {url = "https://github.com/StatisticalRethinkingJulia/StatBookSuiteTools.jl.git", rev = "4d238da2783490c2b3861f9743647c19937f5238"}
 
 [compat]

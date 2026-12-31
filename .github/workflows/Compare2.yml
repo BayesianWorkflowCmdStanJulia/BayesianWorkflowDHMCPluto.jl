@@ -1,4 +1,4 @@
-name: Compare
+name: Compare2
 # Temporary, on this branch only: old and new versions of the packages side by side.
 on:
   push:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1,2,3,4,5,6,7,8,9]
+        shard: [1,2,3]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -23,7 +23,7 @@ jobs:
       - uses: julia-actions/setup-julia@v3
         with:
           version: '1'
-      - run: bash compare/run.sh ${{ matrix.shard }} 9
+      - run: bash compare/run.sh ${{ matrix.shard }} 3
       - uses: actions/upload-artifact@v7
         if: always()
         with:

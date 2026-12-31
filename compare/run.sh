@@ -11,7 +11,7 @@ one() { IFS='|' read -r v n <<< "$1"; b=$(basename "$n" .jl); s=$(date +%s)
   timeout 7200 julia --project=$W/$v compare/drive.jl $W/$v "$n" "$W/out/$b.$v" > "$W/out/$b.$v.log" 2>&1; c=$?
   echo "RAN $v exit $c $(( $(date +%s)-s ))s $b"; [ $c = 0 ] || tail -15 "$W/out/$b.$v.log"; }
 export -f one; export W
-ls notebooks/*/*.jl | awk -v i=$1 -v n=$2 'NR % n == i % n' > $W/list
+ls notebooks/BW/26* notebooks/BW/27.0[234]* notebooks/BW/29.0[23]* | awk -v i=$1 -v n=$2 'NR % n == i % n' > $W/list
 sed 's/^/old|/;p;s/^old/new/' $W/list | xargs -d '\n' -P 2 -I{} bash -c 'one "$1"' _ {}
 while read -r n; do b=$(basename "$n" .jl)
   if cmp -s "$W/out/$b.old.txt" "$W/out/$b.new.txt"; then echo "SAME $b"; else echo "DIFF $b"
