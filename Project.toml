@@ -2,6 +2,7 @@ name = "BayesianWorkflowDHMCPluto"
 authors = ["Rob J Goedman"]
 
 [deps]
+StatBookSuiteTools = "3f033608-678c-4716-a706-e526136dd12c"
 AlgebraOfGraphics = "cbdf2221-f076-402e-a563-3d30da359d67"
 BayesianWorkflow = "bd9a4cb3-149d-48ee-ab9f-57a73e94e161"
 CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
@@ -29,9 +30,13 @@ StatsModels = "3eaba693-59b7-5ba5-a881-562e759f1c8d"
 TransformVariables = "84d833dd-6860-57f9-a1a7-6da5db126cff"
 TransformedLogDensities = "f9bc47f6-f3f8-4f3b-ab21-f8bc73906f26"
 
+[sources]
+BayesianWorkflow = {url = "https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflow.jl.git", rev = "b6f8d9f22316c83d06edcd6ab6487e39528197a1"}
+StatBookSuiteTools = {url = "https://github.com/StatisticalRethinkingJulia/StatBookSuiteTools.jl.git", rev = "4d238da2783490c2b3861f9743647c19937f5238"}
+
 [compat]
 AlgebraOfGraphics = "0.13"
-BayesianWorkflow = "0.2"
+BayesianWorkflow = "0.3"
 CairoMakie = "0.15"
 CategoricalArrays = "1.1"
 CSV = "1.3"
